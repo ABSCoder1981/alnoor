@@ -95,6 +95,14 @@ object Formats {
     private val words = listOf("noor", "quran", "sabr", "ilm", "huda", "amal", "rahma", "salam", "barakah", "iman", "taqwa", "shukr")
     private val random = SecureRandom()
 
+    /** "45 s", "12 min", "1 h 5 min" (attendance). */
+    fun duration(seconds: Int): String = when {
+        seconds < 60 -> "$seconds s"
+        seconds < 3600 -> "${seconds / 60} min"
+        seconds % 3600 < 60 -> "${seconds / 3600} h"
+        else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
+    }
+
     /** Readable temporary password, e.g. "noor-4821-quran" (same scheme as the web app). */
     fun temporaryPassword(): String = "${words[random.nextInt(words.size)]}-${1000 + random.nextInt(9000)}-${words[random.nextInt(words.size)]}"
 }

@@ -1,10 +1,12 @@
 package com.alnoor.app.livekit
 
 import android.app.Application
+import android.content.Context
+import android.media.AudioManager
 import com.alnoor.app.data.api.AlNoorApi
+import com.alnoor.app.data.api.JoinInfo
 import com.alnoor.app.data.auth.ApiException
 import io.livekit.android.LiveKit
-import io.livekit.android.events.DisconnectReason
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room
@@ -17,10 +19,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -38,13 +42,20 @@ data class RoomParticipant(
     val video: VideoTrack?,
 )
 
-enum class ClassroomStatus { Idle, Joining, Connected, Reconnecting, Ended }
+/**
+ * PRD 20.1: Joining = CONNECTING; Reconnecting = the SDK recovering by itself; Rejoining = the app getting a new
+ * token and connecting again after the SDK gave up; Failed = could not get back in (Retry offered).
+ */
+enum class ClassroomStatus { Idle, Joining, Connected, Reconnecting, Rejoining, Failed, Ended }
 
 /** Why the class screen closed (PRD 11.2 screen 12: "Class ended", with a different message on removal). */
-enum class EndReason { ClassEnded, Removed, Left, ConnectionLost, Failed }
+enum class EndReason { ClassEnded, Removed, Left, Duplicate, Failed }
 
-/** One-off messages for the user (FR-LIVE-05/05a). */
-enum class ClassroomNotice { MutedByTeacher, MutedEveryone }
+/** One-off messages for the user (FR-LIVE-05/05a, PRD 20.4). */
+enum class ClassroomNotice { MutedByTeacher, MutedEveryone, CallEnded }
+
+/** Weak-connection messages (PRD 18.3). */
+enum class WeakNotice { AudioOnly, SuggestCameraOff, CameraOff }
 
 data class ClassroomState(
     val status: ClassroomStatus = ClassroomStatus.Idle,
@@ -60,6 +71,9 @@ data class ClassroomState(
     val error: ApiException? = null,
     val joinedAtMillis: Long? = null,
     val endedAtMillis: Long? = null,
+    val rejoinAttempt: Int = 0,
+    val weakNotice: WeakNotice? = null,
+    val pausedForCall: Boolean = false,
 )
 
 /**
@@ -69,16 +83,27 @@ data class ClassroomState(
 class ClassroomManager(private val app: Application, private val api: AlNoorApi) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val json = Json { ignoreUnknownKeys = true }
+    private val audioManager = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var room: Room? = null
     private var eventsJob: Job? = null
+    private var rejoinJob: Job? = null
+    private var tickerJob: Job? = null
     private var selfMuting = false
+
+    /** The teacher muted us and we have not unmuted since: a rejoin must not turn the mic back on (PRD 20.3 rule 4). */
+    private var mutedByTeacher = false
+    private var lastMicOn = false
+    private var poorSince: Long? = null
+    private var switchedThisPeriod = false
 
     private val _state = MutableStateFlow(ClassroomState())
     val state: StateFlow<ClassroomState> = _state.asStateFlow()
 
     val currentRoom: Room? get() = room
 
-    val isActive: Boolean get() = _state.value.status in setOf(ClassroomStatus.Joining, ClassroomStatus.Connected, ClassroomStatus.Reconnecting)
+    /** The foreground service runs while this is true, including while rejoining (so the mic may be used again). */
+    val isActive: Boolean
+        get() = _state.value.status in setOf(ClassroomStatus.Joining, ClassroomStatus.Connected, ClassroomStatus.Reconnecting, ClassroomStatus.Rejoining)
 
     /** Joins via our API (all checks happen there), then connects to LiveKit. Teacher joins with mic on; students muted (C5). */
     suspend fun join(sessionId: String, classTitle: String) {
@@ -93,28 +118,88 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
             return
         }
 
-        val isTeacher = info.role == "Teacher"
+        mutedByTeacher = false
+        val micOn = info.role == "Teacher"
+        if (!connect(info, micOn)) startRejoin(micOn) // Network trouble on the first connect: same recovery as later.
+    }
+
+    /** Connects a new room. The camera always starts off, also after a rejoin (PRD 20.3 rule 4). */
+    private suspend fun connect(info: JoinInfo, micOn: Boolean): Boolean {
         val newRoom = LiveKit.create(app, AudioTestSettings().toRoomOptions())
         room = newRoom
-        _state.update { it.copy(isTeacher = isTeacher) }
+        _state.update { it.copy(isTeacher = info.role == "Teacher") }
         eventsJob = scope.launch { newRoom.events.collect { onEvent(newRoom, it) } }
-
-        try {
+        return try {
             newRoom.connect(info.livekitUrl, info.token)
-            if (isTeacher) newRoom.localParticipant.setMicrophoneEnabled(true)
-            _state.update { it.copy(status = ClassroomStatus.Connected, joinedAtMillis = System.currentTimeMillis()) }
-            refresh(newRoom)
-        } catch (e: Exception) {
-            release()
+            if (micOn) newRoom.localParticipant.setMicrophoneEnabled(true)
+            poorSince = null
+            switchedThisPeriod = false
             _state.update {
-                it.copy(status = ClassroomStatus.Ended, endReason = EndReason.Failed, error = ApiException(0, "RTC_CONNECT_FAILED", e.message ?: "Could not connect."))
+                it.copy(
+                    status = ClassroomStatus.Connected,
+                    joinedAtMillis = it.joinedAtMillis ?: System.currentTimeMillis(),
+                    rejoinAttempt = 0,
+                    error = null,
+                )
+            }
+            applyAudioOnly(newRoom)
+            startTicker(newRoom)
+            refresh(newRoom) // Participant list rebuilt from the room, not from old state (rule 5).
+            true
+        } catch (_: Exception) {
+            release()
+            false
+        }
+    }
+
+    /**
+     * PRD 20.2 APP_REJOIN: the SDK gave up, so check the session, get a new token and connect again, with backoff.
+     * Stops at "class ended", "removed"/"not allowed", or after 5 tries / 2 minutes (FAILED, Retry offered).
+     */
+    private fun startRejoin(micWasOn: Boolean) {
+        val sessionId = _state.value.sessionId ?: return
+        val restoreMic = Recovery.restoreMicAfterRejoin(micWasOn, mutedByTeacher)
+        lastMicOn = micWasOn
+        rejoinJob?.cancel()
+        val since = System.currentTimeMillis()
+        _state.update { it.copy(status = ClassroomStatus.Rejoining, rejoinAttempt = 0, participants = emptyList(), weakNotice = null, pausedForCall = false) }
+        rejoinJob = scope.launch {
+            var attempt = 0
+            while (true) {
+                val wait = Recovery.nextRejoinDelay(attempt, since, System.currentTimeMillis())
+                if (wait == null) {
+                    _state.update { it.copy(status = ClassroomStatus.Failed) }
+                    return@launch
+                }
+                _state.update { it.copy(rejoinAttempt = attempt) }
+                delay(wait)
+                try {
+                    val session = api.require { session(sessionId) }
+                    if (!session.isLive) {
+                        finish(EndReason.ClassEnded)
+                        return@launch
+                    }
+                    if (connect(api.require { join(sessionId) }, restoreMic)) return@launch
+                } catch (e: ApiException) {
+                    if (e.code in Recovery.finalJoinErrors) {
+                        _state.update { it.copy(status = ClassroomStatus.Ended, endReason = EndReason.Failed, error = e, endedAtMillis = System.currentTimeMillis()) }
+                        return@launch
+                    }
+                }
+                attempt++
             }
         }
+    }
+
+    /** From the "Couldn't connect" screen (visible, so the foreground service may start again). */
+    fun retry() {
+        if (_state.value.status == ClassroomStatus.Failed) startRejoin(lastMicOn)
     }
 
     fun toggleMic() = withRoom { r ->
         val enable = !r.localParticipant.isMicrophoneEnabled
         selfMuting = !enable
+        if (enable) mutedByTeacher = false
         r.localParticipant.setMicrophoneEnabled(enable)
         _state.update { it.copy(notice = null) }
         refresh(r)
@@ -130,7 +215,7 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
     /** Audio-first (PRD 18.3, FR-LIVE-12): stop receiving video and turn the camera off. */
     fun toggleAudioOnly() = withRoom { r ->
         val audioOnly = !_state.value.audioOnly
-        _state.update { it.copy(audioOnly = audioOnly) }
+        _state.update { it.copy(audioOnly = audioOnly, weakNotice = null) }
         applyAudioOnly(r)
         if (audioOnly) r.localParticipant.setCameraEnabled(false)
         refresh(r)
@@ -138,12 +223,17 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
 
     fun clearNotice() = _state.update { it.copy(notice = null) }
 
+    fun clearWeakNotice() = _state.update { it.copy(weakNotice = null) }
+
     /** Leaves; the class continues for others (FR-LIVE-11). */
     fun leave() {
         val id = _state.value.sessionId
         if (id != null && isActive) scope.launch { runCatching { api.call { leave(id) } } }
+        rejoinJob?.cancel()
         release()
-        _state.update { it.copy(status = ClassroomStatus.Ended, endReason = EndReason.Left, endedAtMillis = System.currentTimeMillis()) }
+        _state.update {
+            it.copy(status = ClassroomStatus.Ended, endReason = EndReason.Left, endedAtMillis = System.currentTimeMillis(), weakNotice = null, pausedForCall = false)
+        }
     }
 
     /** Teacher only: ends the class for everyone (FR-SES-03). The server deletes the room, which disconnects us. */
@@ -164,7 +254,10 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
 
     /** Forget a finished class so the next one starts clean. */
     fun reset() {
-        if (!isActive) _state.value = ClassroomState()
+        if (!isActive) {
+            rejoinJob?.cancel()
+            _state.value = ClassroomState()
+        }
     }
 
     private fun onEvent(r: Room, event: RoomEvent) {
@@ -173,7 +266,18 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
             is RoomEvent.Reconnected -> _state.update { it.copy(status = ClassroomStatus.Connected) }
             is RoomEvent.TrackPublished -> applyAudioOnly(r)
             is RoomEvent.TrackMuted -> if (event.participant == r.localParticipant && event.publication.source == Track.Source.MICROPHONE) {
-                if (!selfMuting && _state.value.notice == null) _state.update { it.copy(notice = ClassroomNotice.MutedByTeacher) }
+                if (!selfMuting) {
+                    mutedByTeacher = true
+                    if (_state.value.notice == null) _state.update { it.copy(notice = ClassroomNotice.MutedByTeacher) }
+                }
+            }
+            is RoomEvent.ConnectionQualityChanged -> if (event.participant == r.localParticipant) {
+                val poor = event.quality == ConnectionQuality.POOR || event.quality == ConnectionQuality.LOST
+                if (poor && poorSince == null) poorSince = System.currentTimeMillis()
+                if (!poor) {
+                    poorSince = null
+                    switchedThisPeriod = false
+                }
             }
             is RoomEvent.DataReceived -> if (event.topic == NOTICE_TOPIC && !_state.value.isTeacher) {
                 val type = runCatching { json.parseToJsonElement(event.data.decodeToString()).jsonObject["type"]?.jsonPrimitive?.content }.getOrNull()
@@ -181,21 +285,70 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
                     "muted" -> _state.update { it.copy(notice = ClassroomNotice.MutedByTeacher) }
                     "muted_all" -> _state.update { it.copy(notice = ClassroomNotice.MutedEveryone) }
                 }
+                if (type == "muted" || type == "muted_all") mutedByTeacher = true
             }
             is RoomEvent.Disconnected -> {
-                val reason = when (event.reason) {
-                    DisconnectReason.ROOM_DELETED, DisconnectReason.ROOM_CLOSED -> EndReason.ClassEnded
-                    DisconnectReason.PARTICIPANT_REMOVED -> EndReason.Removed
-                    DisconnectReason.CLIENT_INITIATED -> EndReason.Left
-                    else -> EndReason.ConnectionLost // Phase 5: automatic rejoin through the API (PRD 20.2).
+                val micWasOn = r.localParticipant.isMicrophoneEnabled
+                val reason = Recovery.endReasonFor(event.reason)
+                if (reason == null) {
+                    release()
+                    startRejoin(micWasOn)
+                } else {
+                    finish(reason)
                 }
-                release()
-                _state.update { it.copy(status = ClassroomStatus.Ended, endReason = reason, endedAtMillis = System.currentTimeMillis()) }
                 return
             }
             else -> Unit
         }
         if (event is RoomEvent.TrackMuted || event is RoomEvent.TrackUnmuted) selfMuting = false
+        refresh(r)
+    }
+
+    private fun finish(reason: EndReason) {
+        release()
+        _state.update {
+            it.copy(status = ClassroomStatus.Ended, endReason = reason, endedAtMillis = System.currentTimeMillis(), weakNotice = null, pausedForCall = false)
+        }
+    }
+
+    /** Once a second while connected: weak-connection fallback (PRD 18.3) and phone calls (PRD 20.4). */
+    private fun startTicker(r: Room) {
+        tickerJob?.cancel()
+        tickerJob = scope.launch {
+            while (isActive) {
+                delay(1_000)
+                if (room !== r) break
+                runCatching { tick(r) }
+            }
+        }
+    }
+
+    private suspend fun tick(r: Room) {
+        val local = r.localParticipant
+        val actions = Recovery.weakConnectionActions(poorSince, System.currentTimeMillis(), local.isCameraEnabled, _state.value.audioOnly, switchedThisPeriod)
+        if (actions.switchToAudioOnly) {
+            switchedThisPeriod = true
+            _state.update { it.copy(audioOnly = true, weakNotice = WeakNotice.AudioOnly) }
+            applyAudioOnly(r)
+        }
+        if (actions.turnCameraOff) {
+            local.setCameraEnabled(false)
+            _state.update { it.copy(weakNotice = WeakNotice.CameraOff) }
+        } else if (actions.suggestCameraOff && _state.value.weakNotice == null) {
+            _state.update { it.copy(weakNotice = WeakNotice.SuggestCameraOff) }
+        }
+
+        // A phone call takes the mic: mute ourselves and say so; afterwards the mic stays off until the user unmutes.
+        val inCall = Recovery.isPhoneCall(audioManager.mode)
+        if (inCall && !_state.value.pausedForCall) {
+            if (local.isMicrophoneEnabled) {
+                selfMuting = true
+                local.setMicrophoneEnabled(false)
+            }
+            _state.update { it.copy(pausedForCall = true) }
+        } else if (!inCall && _state.value.pausedForCall) {
+            _state.update { it.copy(pausedForCall = false, notice = ClassroomNotice.CallEnded) }
+        }
         refresh(r)
     }
 
@@ -241,6 +394,8 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
     }
 
     private fun release() {
+        tickerJob?.cancel()
+        tickerJob = null
         eventsJob?.cancel()
         eventsJob = null
         room?.disconnect()

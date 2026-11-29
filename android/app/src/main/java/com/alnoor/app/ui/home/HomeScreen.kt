@@ -102,6 +102,11 @@ fun HomeScreen(
             }
         }
 
+        if (!user.isTeacher) {
+            OutlinedButton(onClick = { onNavigate("attendance/student/${user.id}?name=") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.attendance_my))
+            }
+        }
         OutlinedButton(onClick = { onNavigate("account/password") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.home_change_password))
         }
@@ -142,7 +147,7 @@ private fun ClassCard(
                 isTeacher -> Button(onClick = onStart, enabled = !starting, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(stringResource(if (starting) R.string.home_starting else R.string.home_start))
                 }
-                else -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.secondary)
+                else -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

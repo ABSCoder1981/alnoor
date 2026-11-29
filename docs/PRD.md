@@ -565,7 +565,7 @@ The backend reserves one slot for the teacher by allowing at most 9 students (FR
 - **Idempotency:** each event has a unique `id`. Insert into `WebhookEvents` with a unique index on `EventId`; if it already exists, return 200 and do nothing.
 - **Ordering:** events can arrive late or out of order. Use the event's `createdAt` time, not arrival time. A `participant_left` with no open segment is stored and ignored.
 - Respond within a few seconds (return 200 quickly; processing is small enough to do inline in V1).
-- Exact payload fields and header format: verify against LiveKit docs in Phase 5.
+- Exact payload fields and header format: verify against LiveKit docs in Phase 5. **Verified 2026-11-29 against livekit-server 1.13.11:** the `Authorization` header holds the bare JWT (no "Bearer"), HS256 signed with the API secret, `iss` = API key, valid 5 minutes, `sha256` claim = base64 SHA-256 of the body. The body is protobuf JSON with camelCase names (`id`, `event`, `createdAt` as a string of Unix seconds, `room.name`, `participant.identity`, `participant.sid`). The room object also contains a TURN password, so the raw body is never stored; only the fields we use are kept in `WebhookEvents.Payload`.
 
 ### 14.7 LiveKit Cloud plan facts (checked 2026-11-22, livekit.com/pricing and LiveKit "Quotas and limits" docs)
 

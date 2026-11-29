@@ -49,7 +49,7 @@ class ClassroomService : Service() {
                     .map { Triple(it.status, it.micOn, it.cameraOn) }
                     .distinctUntilChanged()
                     .collect { (status, _, _) ->
-                        if (status == ClassroomStatus.Ended || status == ClassroomStatus.Idle) {
+                        if (status == ClassroomStatus.Ended || status == ClassroomStatus.Idle || status == ClassroomStatus.Failed) {
                             ServiceCompat.stopForeground(this@ClassroomService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                             stopSelf()
                         } else {

@@ -4,7 +4,7 @@ Live online Quran classes for one teacher and small groups of students: an Andro
 
 - Requirements: [docs/PRD.md](docs/PRD.md) (approved v1.0) is the source of truth.
 - Engineering rules for contributors and AI assistants: [CLAUDE.md](CLAUDE.md).
-- Status: **Phase 4 – live classroom: teacher dashboard, class and student management, starting, joining and ending classes, moderation** (PRD section 26). Webhooks, attendance and automatic class end follow in Phase 5. Phase 2 recitation tests are still to be run. Decisions: [docs/adr/](docs/adr/), audio tests: [docs/audio-decisions.md](docs/audio-decisions.md).
+- Status: **Phase 5 – attendance and reliability**: LiveKit webhooks, attendance per class and student, automatic class end after 10 minutes without the teacher, automatic reconnection, audio-only on a weak connection, pause for phone calls, LiveKit usage alerts (PRD section 26). Next: Phase 6 (security and full device testing). Phase 2 recitation tests are still to be run. Decisions: [docs/adr/](docs/adr/), audio tests: [docs/audio-decisions.md](docs/audio-decisions.md).
 
 ## Repository layout
 
@@ -85,6 +85,9 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all three on ever
 - Development secrets: `dotnet user-secrets`. Server secrets: a `.env` file readable only by the deploy user. Never in Git, never in the web or Android code.
 - Authentication (PRD 17): 15-minute access tokens (memory only); 30-day rotating refresh tokens, stored hashed on the server, in an HttpOnly SameSite=Strict cookie on the web and encrypted with an Android Keystore key on Android.
 - CORS: only the origins listed in `Cors:AllowedOrigins` (Development: `http://localhost:5173`).
+- LiveKit webhooks (PRD 14.6): LiveKit must send webhooks to `https://<api>/api/webhooks/livekit`, signed with the same API key as `LiveKit:ApiKey`. The local dev server is set up for this by `scripts/livekit-dev.ps1`; for LiveKit Cloud it is set in the project settings (Phase 7). Without webhooks, attendance only records students who are still in the room when the class ends.
+- Sessions: `Sessions:AutoEndMinutes` (default 10) ends a class when the teacher has been away that long; `Sessions:MonitorIntervalSeconds` (default 60) is how often this is checked.
+- Usage alerts: `Usage:MonthlyParticipantMinutes` (default 5000, the free LiveKit Build plan). Alerts at 60/80/95% are written to the log and the audit table, and shown on the teacher dashboard.
 
 ## Versions
 

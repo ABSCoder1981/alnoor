@@ -92,3 +92,48 @@ data class MuteAllResponse(val mutedCount: Int)
 
 @Serializable
 class EmptyBody
+
+/** PRD 16.6. Durations in seconds; times in UTC. */
+@Serializable
+data class AttendanceRecord(
+    val studentId: String,
+    val fullName: String,
+    val status: String,
+    val firstJoinedAt: String? = null,
+    val lastLeftAt: String? = null,
+    val durationSeconds: Int,
+    val connectionCount: Int,
+    val isConnected: Boolean = false,
+) {
+    val isPresent: Boolean get() = status == "Present"
+}
+
+@Serializable
+data class SessionAttendance(val session: Session, val records: List<AttendanceRecord>)
+
+@Serializable
+data class ClassAttendanceItem(
+    val sessionId: String,
+    val startedAt: String,
+    val endedAt: String? = null,
+    val status: String,
+    val endReason: String? = null,
+    val presentCount: Int,
+    val absentCount: Int,
+)
+
+@Serializable
+data class StudentAttendanceItem(
+    val sessionId: String,
+    val classId: String,
+    val classTitle: String,
+    val startedAt: String,
+    val endedAt: String? = null,
+    val status: String,
+    val durationSeconds: Int,
+) {
+    val isPresent: Boolean get() = status == "Present"
+}
+
+@Serializable
+data class Paged<T>(val items: List<T>, val page: Int, val pageSize: Int, val totalCount: Int)

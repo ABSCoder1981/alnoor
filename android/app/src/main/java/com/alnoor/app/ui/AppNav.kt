@@ -20,6 +20,10 @@ import com.alnoor.app.AppContainer
 import com.alnoor.app.BuildConfig
 import com.alnoor.app.R
 import com.alnoor.app.data.auth.AuthUser
+import com.alnoor.app.ui.attendance.ClassAttendanceScreen
+import com.alnoor.app.ui.attendance.LoaderViewModel
+import com.alnoor.app.ui.attendance.SessionAttendanceScreen
+import com.alnoor.app.ui.attendance.StudentAttendanceScreen
 import com.alnoor.app.ui.auth.AuthViewModel
 import com.alnoor.app.ui.auth.ChangePasswordScreen
 import com.alnoor.app.ui.classes.ClassDetailScreen
@@ -81,6 +85,7 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
                 isTeacher = user.isTeacher,
                 onEdit = { nav.navigate("classes/$it/edit") },
                 onOpenClassroom = { sid, title -> nav.navigate(classroomRoute(sid, title)) },
+                onAttendance = { nav.navigate("attendance/class/$it") },
                 onBack = { nav.popBackStack() },
             )
         }
@@ -91,7 +96,7 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
         }
         composable("students") {
             val vm: StudentsViewModel = viewModel { StudentsViewModel(api) }
-            StudentsScreen(vm, onBack = { nav.popBackStack() })
+            StudentsScreen(vm, onAttendance = { id, name -> nav.navigate("attendance/student/$id?name=${Uri.encode(name)}") }, onBack = { nav.popBackStack() })
         }
         composable("classroom/{sessionId}?title={title}") { entry ->
             ClassroomScreen(
@@ -100,6 +105,25 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
                 classTitle = entry.arguments?.getString("title").orEmpty(),
                 onExit = { nav.popBackStack("home", inclusive = false) },
             )
+        }
+        // Attendance (PRD 11.2 screen 13). The API decides who may see what; these only open the screens.
+        composable("attendance/session/{id}") { entry ->
+            val id = entry.arguments?.getString("id").orEmpty()
+            val vm: LoaderViewModel<com.alnoor.app.data.api.SessionAttendance> = viewModel(key = "att-s-$id") { LoaderViewModel { api.require { sessionAttendance(id) } } }
+            SessionAttendanceScreen(vm, onBack = { nav.popBackStack() })
+        }
+        composable("attendance/class/{id}") { entry ->
+            val id = entry.arguments?.getString("id").orEmpty()
+            val vm: LoaderViewModel<com.alnoor.app.data.api.Paged<com.alnoor.app.data.api.ClassAttendanceItem>> =
+                viewModel(key = "att-c-$id") { LoaderViewModel { api.require { classAttendance(id) } } }
+            ClassAttendanceScreen(vm, onOpenSession = { nav.navigate("attendance/session/$it") }, onBack = { nav.popBackStack() })
+        }
+        composable("attendance/student/{id}?name={name}") { entry ->
+            val id = entry.arguments?.getString("id").orEmpty()
+            val name = entry.arguments?.getString("name").orEmpty()
+            val vm: LoaderViewModel<com.alnoor.app.data.api.Paged<com.alnoor.app.data.api.StudentAttendanceItem>> =
+                viewModel(key = "att-u-$id") { LoaderViewModel { api.require { studentAttendance(id) } } }
+            StudentAttendanceScreen(vm, title = name.ifBlank { stringResource(R.string.attendance_my) }, onBack = { nav.popBackStack() })
         }
         composable("account/password") {
             ChangePasswordScreen(authViewModel, forced = false, onDone = {

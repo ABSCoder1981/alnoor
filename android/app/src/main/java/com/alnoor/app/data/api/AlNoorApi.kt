@@ -16,7 +16,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import java.io.IOException
 
-/** Protected API endpoints (PRD 16.3–16.5). The client adds the bearer token and refreshes on 401. */
+/** Protected API endpoints (PRD 16.3–16.6). The client adds the bearer token and refreshes on 401. */
 interface AlNoorService {
     @GET("api/classes")
     suspend fun classes(@Query("includeInactive") includeInactive: Boolean = false): Response<List<ClassSummary>>
@@ -77,6 +77,15 @@ interface AlNoorService {
 
     @POST("api/sessions/{id}/participants/{userId}/remove")
     suspend fun remove(@Path("id") id: String, @Path("userId") userId: String, @Body body: EmptyBody = EmptyBody()): Response<Unit>
+
+    @GET("api/sessions/{id}/attendance")
+    suspend fun sessionAttendance(@Path("id") id: String): Response<SessionAttendance>
+
+    @GET("api/classes/{id}/attendance")
+    suspend fun classAttendance(@Path("id") classId: String, @Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 50): Response<Paged<ClassAttendanceItem>>
+
+    @GET("api/students/{id}/attendance")
+    suspend fun studentAttendance(@Path("id") studentId: String, @Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 50): Response<Paged<StudentAttendanceItem>>
 }
 
 /** Builds the service for the current server address and unwraps responses into values or [ApiException]. */

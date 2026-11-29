@@ -65,6 +65,8 @@ import com.alnoor.app.livekit.ClassroomService
 import com.alnoor.app.livekit.ClassroomState
 import com.alnoor.app.livekit.ClassroomStatus
 import com.alnoor.app.livekit.EndReason
+import com.alnoor.app.livekit.Recovery
+import com.alnoor.app.livekit.WeakNotice
 import com.alnoor.app.livekit.RoomParticipant
 import com.alnoor.app.ui.common.ConfirmDialog
 import com.alnoor.app.ui.common.ErrorMessage
@@ -126,6 +128,18 @@ fun ClassroomScreen(manager: ClassroomManager, sessionId: String, classTitle: St
             requested = false
             joinNow()
         }, onExit = { manager.reset(); onExit() })
+        state.status == ClassroomStatus.Rejoining -> Centered {
+            CircularProgressIndicator()
+            Text(stringResource(R.string.classroom_rejoining_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.classroom_rejoining_body, state.rejoinAttempt + 1, Recovery.MAX_ATTEMPTS), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            OutlinedButton(onClick = { manager.leave(); manager.reset(); onExit() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_leave)) }
+        }
+        state.status == ClassroomStatus.Failed -> Centered {
+            Text(stringResource(R.string.classroom_failed_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.classroom_failed_body))
+            Button(onClick = { manager.retry(); ClassroomService.start(context) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.classroom_retry)) }
+            OutlinedButton(onClick = { manager.leave(); manager.reset(); onExit() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
+        }
         state.status == ClassroomStatus.Idle || state.status == ClassroomStatus.Joining -> Centered {
             CircularProgressIndicator()
             Text(stringResource(R.string.classroom_joining))
@@ -153,7 +167,7 @@ private fun EndedScreen(state: ClassroomState, onRejoin: () -> Unit, onExit: () 
         EndReason.ClassEnded -> Text(stringResource(R.string.classroom_ended_body))
         EndReason.Removed -> Text(stringResource(R.string.classroom_removed_body))
         EndReason.Left -> Text(stringResource(R.string.classroom_left_body))
-        EndReason.ConnectionLost -> Text(stringResource(R.string.classroom_lost_body))
+        EndReason.Duplicate -> Text(stringResource(R.string.classroom_duplicate_body))
         EndReason.Failed, null -> state.error?.let { ErrorMessage(it) }
     }
     val joined = state.joinedAtMillis
@@ -162,12 +176,23 @@ private fun EndedScreen(state: ClassroomState, onRejoin: () -> Unit, onExit: () 
         Text(stringResource(R.string.classroom_duration, ((ended - joined) / 60_000).toInt()))
     }
     // Rejoin is offered while the class may still be live (left or connection lost), never after removal or end.
-    if (state.endReason == EndReason.Left || state.endReason == EndReason.ConnectionLost ||
+    if (state.endReason == EndReason.Left ||
         (state.endReason == EndReason.Failed && state.error?.code == ApiException.NETWORK_ERROR)
     ) {
         Button(onClick = onRejoin, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.classroom_rejoin)) }
     }
     OutlinedButton(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
+}
+
+/** Status line under the header (PRD 20.1 / 18.3): yellow-tinted, read out by screen readers. */
+@Composable
+private fun Banner(text: String, onDismiss: (() -> Unit)? = null) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+            if (onDismiss != null) TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        }
+    }
 }
 
 private sealed interface Confirm {
@@ -206,18 +231,38 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
             Surface(shape = RoundedCornerShape(50), color = if (reconnecting) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary) {
                 Text(
                     stringResource(if (reconnecting) R.string.classroom_reconnecting else R.string.classroom_connected),
-                    color = Color.White,
+                    color = if (reconnecting) Color.Black else Color.White, // Black on gold, white on green: both above 4.5:1.
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             Text(state.classTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
 
+        if (state.status == ClassroomStatus.Reconnecting) Banner(stringResource(R.string.classroom_reconnecting_banner))
+        if (state.pausedForCall) Banner(stringResource(R.string.classroom_paused_call))
+        state.weakNotice?.let { weak ->
+            Banner(
+                stringResource(
+                    when (weak) {
+                        WeakNotice.AudioOnly -> R.string.classroom_weak_audio_only
+                        WeakNotice.SuggestCameraOff -> R.string.classroom_weak_suggest_camera
+                        WeakNotice.CameraOff -> R.string.classroom_weak_camera_off
+                    },
+                ),
+                onDismiss = manager::clearWeakNotice,
+            )
+        }
         state.notice?.let { notice ->
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(if (notice == ClassroomNotice.MutedEveryone) R.string.classroom_muted_everyone else R.string.classroom_muted_by_teacher),
+                        stringResource(
+                            when (notice) {
+                                ClassroomNotice.MutedEveryone -> R.string.classroom_muted_everyone
+                                ClassroomNotice.MutedByTeacher -> R.string.classroom_muted_by_teacher
+                                ClassroomNotice.CallEnded -> R.string.classroom_call_ended
+                            },
+                        ),
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive },
                     )
                     TextButton(onClick = manager::clearNotice) { Text(stringResource(R.string.done)) }

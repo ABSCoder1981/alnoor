@@ -137,7 +137,7 @@ private sealed interface StudentDialog {
 }
 
 @Composable
-fun StudentsScreen(viewModel: StudentsViewModel, onBack: () -> Unit) {
+fun StudentsScreen(viewModel: StudentsViewModel, onAttendance: (studentId: String, name: String) -> Unit, onBack: () -> Unit) {
     val students by viewModel.students.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
@@ -171,8 +171,9 @@ fun StudentsScreen(viewModel: StudentsViewModel, onBack: () -> Unit) {
                         Text(s.fullName, fontWeight = FontWeight.SemiBold)
                         Text(s.phoneNumber, style = MaterialTheme.typography.bodySmall)
                         if (!s.isActive) Text(stringResource(R.string.students_deactivated), color = MaterialTheme.colorScheme.error)
-                        if (s.mustChangePassword) Text(stringResource(R.string.students_temporary), color = MaterialTheme.colorScheme.secondary)
+                        if (s.mustChangePassword) Text(stringResource(R.string.students_temporary), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { onAttendance(s.id, s.fullName) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.attendance_open)) }
                             OutlinedButton(onClick = { dialog = StudentDialog.Edit(s) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.edit)) }
                             OutlinedButton(onClick = { dialog = StudentDialog.Reset(s) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.students_reset)) }
                             OutlinedButton(onClick = { dialog = StudentDialog.Status(s) }, modifier = Modifier.heightIn(min = 48.dp)) {

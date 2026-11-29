@@ -112,7 +112,7 @@ private fun LoginScreen(viewModel: AuthViewModel, notice: UiText?) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.tagline), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
-        notice?.let { Text(text(it), color = MaterialTheme.colorScheme.secondary) }
+        notice?.let { Text(text(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
         if (BuildConfig.DEBUG) {
             OutlinedTextField(

@@ -52,6 +52,7 @@ fun ClassDetailScreen(
     isTeacher: Boolean,
     onEdit: (String) -> Unit,
     onOpenClassroom: (sessionId: String, classTitle: String) -> Unit,
+    onAttendance: (classId: String) -> Unit,
     onBack: () -> Unit,
 ) {
     val cls by viewModel.cls.collectAsStateWithLifecycle()
@@ -68,7 +69,7 @@ fun ClassDetailScreen(
         LoadContent(cls, onRetry = viewModel::load) { c ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(c.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                if (!c.isActive) Text(stringResource(R.string.class_archived), color = MaterialTheme.colorScheme.secondary)
+                if (!c.isActive) Text(stringResource(R.string.class_archived), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c.description?.let { Text(it) }
 
                 val live = c.liveSessionId
@@ -79,7 +80,7 @@ fun ClassDetailScreen(
                     isTeacher && c.isActive -> Button(onClick = { viewModel.start { s -> onOpenClassroom(s.id, c.title) } }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                         Text(stringResource(if (busy) R.string.home_starting else R.string.home_start))
                     }
-                    !isTeacher -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.secondary)
+                    !isTeacher -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 error?.let { ErrorMessage(it) }
 
@@ -106,6 +107,7 @@ fun ClassDetailScreen(
                     HorizontalDivider()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onEdit(c.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.edit)) }
+                        OutlinedButton(onClick = { onAttendance(c.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.attendance_open)) }
                         OutlinedButton(onClick = { archiveOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(if (c.isActive) R.string.class_archive else R.string.class_reactivate))
                         }
