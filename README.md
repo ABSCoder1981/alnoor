@@ -56,6 +56,8 @@ The API refuses to start without valid `ConnectionStrings:Default`, `Jwt:Signing
 
 ## Run
 
+Quick start on Windows: `powershell -ExecutionPolicy Bypass -File scripts\start-dev.ps1` opens LiveKit, the API (reachable on Wi-Fi) and the web app in three windows, waits until the API is healthy, and prints the server address to type on a phone. Close the three windows to stop. Or start each part yourself:
+
 | Part | Command | URL |
 |---|---|---|
 | API | `cd backend && dotnet run --project src/ALNoor.Api` (add `--launch-profile lan` so phones on the same Wi-Fi can reach it) | http://localhost:5080/health (DB included), `/health/live` (process only), `/openapi/v1.json` (Development only) |
