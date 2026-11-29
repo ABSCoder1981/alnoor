@@ -87,6 +87,8 @@ $liveKitUrl = "ws://${NodeIp}:7880"
 $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
 if ($null -eq $dotnet) { $dotnetPath = 'C:\Program Files\dotnet\dotnet.exe' } else { $dotnetPath = $dotnet.Source }
 & $dotnetPath user-secrets --project $ApiProject set 'LiveKit:Url' $liveKitUrl | Out-Null
+# The API itself always reaches the local server here, so a changed Wi-Fi address does not break starting classes.
+& $dotnetPath user-secrets --project $ApiProject set 'LiveKit:ServerUrl' 'http://127.0.0.1:7880' | Out-Null
 & $dotnetPath user-secrets --project $ApiProject set 'LiveKit:ApiKey' $apiKey | Out-Null
 & $dotnetPath user-secrets --project $ApiProject set 'LiveKit:ApiSecret' $apiSecret | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not store LiveKit settings in dotnet user-secrets.' }

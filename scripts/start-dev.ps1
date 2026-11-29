@@ -37,6 +37,22 @@ if (-not (Test-Path (Join-Path $RepoRoot '.env'))) {
     throw "No .env file. Do the first-time setup in README.md first."
 }
 
+function Get-WifiAddress {
+    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
+    if ($null -eq $route) { return $null }
+    (Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 | Select-Object -First 1).IPAddress
+}
+
+# 0. If the PC's network address changed since LiveKit started, phones cannot reach it: restart LiveKit and the API.
+$ip = Get-WifiAddress
+$liveKit = Get-CimInstance Win32_Process -Filter "Name='livekit-server.exe'" | Select-Object -First 1
+if ($liveKit -and $ip -and $liveKit.CommandLine -match '--node-ip\s+(\S+)' -and $Matches[1] -ne $ip) {
+    Write-Host "Network address changed ($($Matches[1]) -> $ip). Restarting LiveKit and the API ..." -ForegroundColor Yellow
+    Stop-Process -Id $liveKit.ProcessId -Force
+    Get-Process ALNoor.Api -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 2
+}
+
 # 1. LiveKit
 if (Test-PortListening 7880) {
     Write-Host "LiveKit is already running (port 7880)."
@@ -74,8 +90,7 @@ for ($i = 0; $i -lt 120; $i++) {
     Start-Sleep -Seconds 2
 }
 
-$route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
-$ip = if ($null -ne $route) { (Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 | Select-Object -First 1).IPAddress } else { $null }
+$ip = Get-WifiAddress
 
 Write-Host ""
 if ($healthy) {

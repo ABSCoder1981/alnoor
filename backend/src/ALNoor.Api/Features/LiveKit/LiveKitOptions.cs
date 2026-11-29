@@ -17,6 +17,13 @@ public sealed class LiveKitOptions
     [Required]
     public Uri? Url { get; set; }
 
+    /// <summary>
+    /// Optional address the API itself uses for LiveKit's server API, when it differs from <see cref="Url"/>. In
+    /// development the API reaches the local server at http://127.0.0.1:7880 even when the PC's Wi-Fi address (which
+    /// phones use) changes. Not set in production: LiveKit Cloud has one address for both.
+    /// </summary>
+    public Uri? ServerUrl { get; set; }
+
     [Required]
     public string ApiKey { get; set; } = string.Empty;
 

@@ -90,6 +90,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all three on ever
 - Authentication (PRD 17): 15-minute access tokens (memory only); 30-day rotating refresh tokens, stored hashed on the server, in an HttpOnly SameSite=Strict cookie on the web and encrypted with an Android Keystore key on Android.
 - CORS: only the origins listed in `Cors:AllowedOrigins` (Development: `http://localhost:5173`).
 - LiveKit webhooks (PRD 14.6): LiveKit must send webhooks to `https://<api>/api/webhooks/livekit`, signed with the same API key as `LiveKit:ApiKey`. The local dev server is set up for this by `scripts/livekit-dev.ps1`; for LiveKit Cloud it is set in the project settings (Phase 7). Without webhooks, attendance only records students who are still in the room when the class ends.
+- `LiveKit:ServerUrl` (optional): where the API itself calls LiveKit, if not `LiveKit:Url`. Development uses `http://127.0.0.1:7880` so a changed Wi-Fi address does not break starting classes; `scripts/start-dev.ps1` also restarts LiveKit and the API when the address changes. Not needed for LiveKit Cloud.
 - Sessions: `Sessions:AutoEndMinutes` (default 10) ends a class when the teacher has been away that long; `Sessions:MonitorIntervalSeconds` (default 60) is how often this is checked.
 - Usage alerts: `Usage:MonthlyParticipantMinutes` (default 5000, the free LiveKit Build plan). Alerts at 60/80/95% are written to the log and the audit table, and shown on the teacher dashboard.
 

@@ -59,11 +59,11 @@ public sealed class LiveKitRoomService(HttpClient http, LiveKitTokenService toke
     public const int EmptyTimeoutSeconds = 600;
     public const int DepartureTimeoutSeconds = 60;
 
-    /// <summary>ws://host:7880 → http://host:7880, wss:// → https://.</summary>
+    /// <summary>ws://host:7880 → http://host:7880, wss:// → https://; http(s) addresses stay as they are.</summary>
     public static Uri HttpBase(Uri url)
     {
         ArgumentNullException.ThrowIfNull(url);
-        var builder = new UriBuilder(url) { Scheme = url.Scheme == "wss" ? "https" : "http", Path = "/" };
+        var builder = new UriBuilder(url) { Scheme = url.Scheme is "wss" or "https" ? "https" : "http", Path = "/" };
         if (url.IsDefaultPort)
         {
             builder.Port = -1;
@@ -111,7 +111,7 @@ public sealed class LiveKitRoomService(HttpClient http, LiveKitTokenService toke
 
     private async Task<JsonElement?> SendAsync(string method, string room, object payload, bool ignoreNotFound, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(HttpBase(options.Value.Url!), $"twirp/livekit.RoomService/{method}"))
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(HttpBase(options.Value.ServerUrl ?? options.Value.Url!), $"twirp/livekit.RoomService/{method}"))
         {
             Content = JsonContent.Create(payload),
         };

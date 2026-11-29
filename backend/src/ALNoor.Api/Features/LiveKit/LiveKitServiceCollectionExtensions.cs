@@ -11,6 +11,9 @@ internal static class LiveKitServiceCollectionExtensions
             .Validate(
                 o => o.Url is { IsAbsoluteUri: true } url && (url.Scheme == "ws" || url.Scheme == "wss"),
                 "LiveKit:Url must be an absolute ws:// or wss:// URL.")
+            .Validate(
+                o => o.ServerUrl is null || (o.ServerUrl.IsAbsoluteUri && o.ServerUrl.Scheme is "http" or "https" or "ws" or "wss"),
+                "LiveKit:ServerUrl, if set, must be an absolute http(s):// or ws(s):// URL.")
             .ValidateOnStart();
 
         services.AddSingleton<LiveKitTokenService>();
