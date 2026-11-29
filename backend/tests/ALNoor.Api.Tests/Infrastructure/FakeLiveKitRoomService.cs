@@ -15,7 +15,7 @@ public sealed class FakeLiveKitRoomService : ILiveKitRoomService
 
     public bool RoomExists(string room) => _rooms.ContainsKey(room);
 
-    public void AddParticipant(string room, Guid userId, string name, bool micPublished = true, bool micMuted = false, bool cameraOn = false)
+    public void AddParticipant(string room, Guid userId, string name, bool micPublished = true, bool micMuted = false, bool cameraOn = false, string? sid = null, DateTimeOffset? joinedAt = null)
     {
         var tracks = new List<LiveKitTrack>();
         if (micPublished)
@@ -32,7 +32,7 @@ public sealed class FakeLiveKitRoomService : ILiveKitRoomService
         lock (list)
         {
             list.RemoveAll(p => p.Identity == userId.ToString());
-            list.Add(new LiveKitParticipant(userId.ToString(), name, DateTimeOffset.UtcNow, tracks, new Dictionary<string, string>()));
+            list.Add(new LiveKitParticipant(userId.ToString(), name, joinedAt ?? DateTimeOffset.UtcNow, tracks, new Dictionary<string, string>(), sid ?? $"PA_{userId:N}"));
         }
     }
 

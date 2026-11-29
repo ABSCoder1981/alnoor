@@ -12,12 +12,13 @@ import {
   useTracks,
 } from '@livekit/components-react'
 import { useMutation } from '@tanstack/react-query'
-import { ConnectionState, RoomEvent, Track, type Participant, type RemoteTrackPublication } from 'livekit-client'
-import { useEffect, useState } from 'react'
+import { ConnectionQuality, ConnectionState, ParticipantEvent, RoomEvent, Track, type Participant, type RemoteTrackPublication } from 'livekit-client'
+import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import { sessionsApi } from '../api/endpoints'
 import type { Session } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { weakConnectionActions } from './recovery'
 
 const stateLabels: Partial<Record<ConnectionState, string>> = {
   [ConnectionState.Connecting]: 'Joining…',
@@ -30,10 +31,57 @@ const stateLabels: Partial<Record<ConnectionState, string>> = {
 type Confirm = { kind: 'end' } | { kind: 'muteAll' } | { kind: 'remove'; userId: string; name: string } | null
 
 /** Teacher's view of the live class: video, participants with moderation, and class controls (PRD 7.4, 11.3). */
-export function TeacherRoom({ session }: { session: Session }) {
+export function TeacherRoom({ session, onMicChange }: { session: Session; onMicChange?: (on: boolean) => void }) {
   const room = useRoomContext()
   const state = useConnectionState()
+  const { isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant()
   const [audioOnly, setAudioOnly] = useState(false)
+  const [weakNotice, setWeakNotice] = useState<string | null>(null)
+  const connected = state === ConnectionState.Connected
+  const reconnecting = state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting
+
+  // Remember the mic state so an app-level rejoin can restore it (PRD 20.3 rule 4).
+  useEffect(() => onMicChange?.(isMicrophoneEnabled), [isMicrophoneEnabled, onMicChange])
+
+  // Weak connection (PRD 18.3): audio only after 10 s of Poor; camera off after 20 s.
+  const poorSince = useRef<number | null>(null)
+  const switchedThisPeriod = useRef(false)
+  useEffect(() => {
+    const local = room.localParticipant
+    const onQuality = (quality: ConnectionQuality) => {
+      const poor = quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost
+      if (poor && poorSince.current === null) poorSince.current = Date.now()
+      if (!poor) {
+        poorSince.current = null
+        switchedThisPeriod.current = false
+      }
+    }
+    local.on(ParticipantEvent.ConnectionQualityChanged, onQuality)
+    return () => {
+      local.off(ParticipantEvent.ConnectionQualityChanged, onQuality)
+    }
+  }, [room])
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const actions = weakConnectionActions(poorSince.current, Date.now(), {
+        cameraOn: room.localParticipant.isCameraEnabled,
+        audioOnly,
+        alreadySwitched: switchedThisPeriod.current,
+      })
+      if (actions.switchToAudioOnly) {
+        switchedThisPeriod.current = true
+        setAudioOnly(true)
+        setWeakNotice('Weak connection – switched to audio only to keep sound clear. You can turn video back on.')
+      }
+      if (actions.turnCameraOff) {
+        void room.localParticipant.setCameraEnabled(false)
+        setWeakNotice('Weak connection – your camera was turned off to keep your sound clear.')
+      } else if (actions.suggestCameraOff) {
+        setWeakNotice('Weak connection – turning your camera off will help your students hear you.')
+      }
+    }, 1_000)
+    return () => clearInterval(timer)
+  }, [audioOnly, room])
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [notices, setNotices] = useState<string[]>([])
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }])
@@ -77,6 +125,20 @@ export function TeacherRoom({ session }: { session: Session }) {
         </span>
       </header>
 
+      {reconnecting && (
+        <p className="banner warning" role="status">
+          Reconnecting… you'll be back automatically.
+        </p>
+      )}
+      {weakNotice && (
+        <p className="banner warning" role="status">
+          {weakNotice}{' '}
+          <button type="button" className="secondary small" onClick={() => setWeakNotice(null)}>
+            OK
+          </button>
+        </p>
+      )}
+
       <ul className="notices" aria-live="polite">
         {notices.map((n, i) => (
           <li key={i}>{n}</li>
@@ -96,19 +158,19 @@ export function TeacherRoom({ session }: { session: Session }) {
           )}
 
           <div className="controls" role="toolbar" aria-label="Classroom controls">
-            <TrackToggle source={Track.Source.Microphone} showIcon>
+            <TrackToggle source={Track.Source.Microphone} showIcon disabled={!connected}>
               Mic
             </TrackToggle>
-            <TrackToggle source={Track.Source.Camera} showIcon disabled={audioOnly}>
-              Camera
+            <TrackToggle source={Track.Source.Camera} showIcon disabled={audioOnly || !connected}>
+              {isCameraEnabled ? 'Camera on' : 'Camera'}
             </TrackToggle>
-            <button type="button" className="secondary" aria-pressed={audioOnly} onClick={() => setAudioOnly(!audioOnly)}>
+            <button type="button" className="secondary" aria-pressed={audioOnly} disabled={!connected} onClick={() => setAudioOnly(!audioOnly)}>
               {audioOnly ? 'Audio only: on' : 'Audio only: off'}
             </button>
             <button type="button" className="secondary" onClick={() => room.disconnect()}>
               Leave (class continues)
             </button>
-            <button type="button" className="danger" onClick={() => setConfirm({ kind: 'end' })}>
+            <button type="button" className="danger" disabled={!connected} onClick={() => setConfirm({ kind: 'end' })}>
               End class
             </button>
           </div>

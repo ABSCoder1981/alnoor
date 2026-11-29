@@ -106,9 +106,7 @@ internal static class SessionEndpoints
         return found is null ? Problems.NotFound() : TypedResults.Ok(ToDto(found.Value.Session, found.Value.ClassTitle));
     }
 
-    private static async Task<IResult> EndAsync(
-        Guid id, AlNoorDbContext db, CurrentUser current, ILiveKitRoomService rooms, AuditLogger audit, TimeProvider time,
-        ILoggerFactory logs, CancellationToken ct)
+    private static async Task<IResult> EndAsync(Guid id, AlNoorDbContext db, CurrentUser current, SessionCloser closer, CancellationToken ct)
     {
         var session = await TeacherSessionAsync(db, current.Id, id, ct);
         if (session is null)
@@ -117,39 +115,9 @@ internal static class SessionEndpoints
         }
 
         var title = await db.Classes.Where(c => c.Id == session.ClassId).Select(c => c.Title).SingleAsync(ct);
-        if (session.Status == SessionStatus.Ended)
-        {
-            return TypedResults.Ok(ToDto(session, title)); // Idempotent.
-        }
-
-        session.Status = SessionStatus.Ended;
-        session.EndedAt = time.GetUtcNow();
-        session.EndReason = SessionEndReason.Teacher;
-        audit.Add(AuditActions.SessionEnded, current.Id, nameof(ClassSession), session.Id, new { reason = "Teacher" });
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            db.ChangeTracker.Clear();
-            var reloaded = await db.ClassSessions.SingleAsync(s => s.Id == id, ct);
-            return TypedResults.Ok(ToDto(reloaded, title));
-        }
-
-        try
-        {
-            await rooms.DeleteRoomAsync(session.RoomName, ct); // Disconnects everyone (FR-SES-03).
-        }
-        catch (LiveKitUnavailableException ex)
-        {
-            // The session is already ended in our database, so nobody can get a new token. LiveKit closes the
-            // room on its own after the empty timeout; log so it can be checked.
-            SessionLog.RoomDeleteFailed(logs.CreateLogger(nameof(SessionEndpoints)), ex, id);
-        }
-
-        // Phase 5: close open attendance segments and mark absentees here.
-        return TypedResults.Ok(ToDto(session, title));
+        // Idempotent; closes the room (disconnects everyone, FR-SES-03) and finalizes attendance.
+        var ended = await closer.EndAsync(id, SessionEndReason.Teacher, current.Id, ct);
+        return TypedResults.Ok(ToDto(ended, title));
     }
 
     // ---- Join (PRD 14.2 / 16.5) ------------------------------------------------------------------

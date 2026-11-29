@@ -7,6 +7,7 @@ import type { ClassSummary, SaveClass } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { QueryState } from '../components/QueryState'
 import { dayNames, formatDateTime } from '../format'
+import { ClassAttendanceSection } from './AttendancePages'
 import { ClassForm } from './ClassForm'
 
 const MAX_STUDENTS = 9
@@ -163,6 +164,7 @@ export function ClassDetailPage() {
           </section>
 
           <EnrollmentSection cls={cls.data} onChanged={refresh} />
+          <ClassAttendanceSection classId={cls.data.id} />
 
           <ConfirmDialog
             open={archiveOpen}

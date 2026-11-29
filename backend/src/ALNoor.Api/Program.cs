@@ -1,11 +1,14 @@
 using System.Text.Json.Serialization;
 using ALNoor.Api.Features.Admin;
+using ALNoor.Api.Features.Attendance;
 using ALNoor.Api.Features.Auth;
 using ALNoor.Api.Features.Classes;
 using ALNoor.Api.Features.Dev;
 using ALNoor.Api.Features.LiveKit;
 using ALNoor.Api.Features.Sessions;
 using ALNoor.Api.Features.Students;
+using ALNoor.Api.Features.Usage;
+using ALNoor.Api.Features.Webhooks;
 using ALNoor.Api.Shared.Audit;
 using ALNoor.Api.Shared.Data;
 using ALNoor.Api.Shared.Security;
@@ -87,6 +90,23 @@ builder.Services.AddScoped<AuditLogger>();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<LiveRoomCleanup>();
 
+// --- Attendance, webhooks, automatic end, usage (Phase 5) ------------------------
+builder.Services.AddOptions<SessionsOptions>()
+    .Bind(builder.Configuration.GetSection(SessionsOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddOptions<UsageOptions>()
+    .Bind(builder.Configuration.GetSection(UsageOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddScoped<AttendanceRecorder>();
+builder.Services.AddScoped<SessionCloser>();
+builder.Services.AddScoped<UsageService>();
+builder.Services.AddScoped<WebhookProcessor>();
+builder.Services.AddSingleton<LiveKitWebhookVerifier>();
+builder.Services.AddSingleton<SessionMonitor>();
+builder.Services.AddHostedService(services => services.GetRequiredService<SessionMonitor>());
+
 // Join endpoint: 20 requests/minute per signed-in user (PRD 21.1). Configurable so tests can lower it.
 builder.Services.AddRateLimiter(options =>
 {
@@ -101,6 +121,10 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
         });
     });
+    // Webhooks are signature-checked; this only stops floods. LiveKit Cloud sends from many addresses.
+    options.AddPolicy(WebhookEndpoints.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.OnRejected = async (context, ct) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -168,6 +192,9 @@ app.MapAuthEndpoints();
 app.MapStudentEndpoints();
 app.MapClassEndpoints();
 app.MapSessionEndpoints();
+app.MapAttendanceEndpoints();
+app.MapUsageEndpoints();
+app.MapWebhookEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -4,6 +4,7 @@ import { errorText } from '../api/client'
 import { classesApi, sessionsApi } from '../api/endpoints'
 import { QueryState } from '../components/QueryState'
 import { formatDateTime } from '../format'
+import { UsageCard } from './AttendancePages'
 
 /** Teacher dashboard (PRD 11.3 screen 2 / 11.2 screen 3): live banner, upcoming classes, quick Start. */
 export function DashboardPage() {
@@ -71,6 +72,8 @@ export function DashboardPage() {
           </ul>
         </QueryState>
       </section>
+
+      <UsageCard />
     </>
   )
 }

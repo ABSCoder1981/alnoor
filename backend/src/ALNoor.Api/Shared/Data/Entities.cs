@@ -164,6 +164,9 @@ public sealed class ClassSession
     public DateTimeOffset? EndedAt { get; set; }
     public Guid StartedByUserId { get; set; }
     public SessionEndReason? EndReason { get; set; }
+
+    /// <summary>Last time the session monitor saw the teacher in the room; used for automatic end (FR-SES-04).</summary>
+    public DateTimeOffset? TeacherLastSeenAt { get; set; }
     public uint Version { get; set; }
 }
 
@@ -175,5 +178,77 @@ public sealed class SessionParticipantBlock
     public Guid UserId { get; set; }
     public Guid BlockedByUserId { get; set; }
     public string? Reason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public enum AttendanceStatus
+{
+    Present,
+    Absent,
+}
+
+/// <summary>
+/// One record per (session, enrolled student) (PRD 19.1, FR-ATT-03): created on the first join, or for absentees when
+/// the session ends. Totals are recalculated from the segments whenever they change.
+/// </summary>
+public sealed class AttendanceRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid SessionId { get; set; }
+    public ClassSession? Session { get; set; }
+    public Guid StudentId { get; set; }
+    public User? Student { get; set; }
+    public DateTimeOffset? FirstJoinedAt { get; set; }
+    public DateTimeOffset? LastLeftAt { get; set; }
+    public int DurationSeconds { get; set; }
+    public int ConnectionCount { get; set; }
+    public AttendanceStatus Status { get; set; } = AttendanceStatus.Absent;
+    public List<AttendanceSegment> Segments { get; set; } = [];
+}
+
+/// <summary>
+/// One LiveKit connection (join → leave) of a student, keyed by LiveKit's participant SID so that events arriving
+/// twice or out of order update the same row (PRD 19.2). JoinedAt is null while only the leave event has arrived.
+/// </summary>
+public sealed class AttendanceSegment
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AttendanceId { get; set; }
+    public required string ParticipantSid { get; set; }
+    public DateTimeOffset? JoinedAt { get; set; }
+    public DateTimeOffset? LeftAt { get; set; }
+
+    /// <summary>Left, Aborted or SessionEnded.</summary>
+    public string? CloseReason { get; set; }
+}
+
+/// <summary>
+/// A received LiveKit webhook (PRD 14.6). The unique EventId makes processing idempotent. Payload keeps only the
+/// fields we use: the raw body also carries room secrets (e.g. the TURN password) and is never stored.
+/// </summary>
+public sealed class WebhookEvent
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string EventId { get; set; }
+    public required string EventType { get; set; }
+    public string? RoomName { get; set; }
+    public string? ParticipantIdentity { get; set; }
+    public DateTimeOffset EventCreatedAt { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+    public DateTimeOffset? ProcessedAt { get; set; }
+    public required string Payload { get; set; }
+}
+
+/// <summary>A LiveKit usage alert that was raised for a month (PRD 14.8: 60/80/95 %), so each is raised once.</summary>
+public sealed class UsageAlert
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>First day of the (UTC) month; LiveKit allowances reset on the 1st.</summary>
+    public DateOnly Month { get; set; }
+
+    public int ThresholdPercent { get; set; }
+    public int UsedMinutes { get; set; }
+    public int AllowanceMinutes { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

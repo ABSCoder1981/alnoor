@@ -6,7 +6,8 @@
   1. Downloads the pinned livekit-server release into .tools/ (git-ignored) and verifies its SHA-256.
   2. Creates a random development API key/secret once and keeps it in .env (git-ignored).
   3. Stores LiveKit:Url / ApiKey / ApiSecret in the API's `dotnet user-secrets` (never in appsettings).
-  4. Starts livekit-server on all interfaces so phones on the same Wi-Fi can connect.
+  4. Starts livekit-server on all interfaces so phones on the same Wi-Fi can connect, sending webhooks
+     (join/leave events for attendance) to the API at http://127.0.0.1:5080.
 
   Development only. Not for production: --dev mode is insecure by design.
 
@@ -100,4 +101,6 @@ Write-Host ""
 # Keys go through the environment, not the command line, so they don't show in process listings.
 $env:LIVEKIT_KEYS = "${apiKey}: ${apiSecret}"
 # Rooms are created only by the API (PRD 14.4). Without this, an old token could re-create an ended class's room.
-& $Exe --dev --bind 0.0.0.0 --node-ip $NodeIp --config-body "room:`n  auto_create: false"
+# Webhooks (PRD 14.6) go to the local API, signed with the same key; they feed attendance.
+$config = "room:`n  auto_create: false`nwebhook:`n  api_key: $apiKey`n  urls:`n    - http://127.0.0.1:5080/api/webhooks/livekit"
+& $Exe --dev --bind 0.0.0.0 --node-ip $NodeIp --config-body $config

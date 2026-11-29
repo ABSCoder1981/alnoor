@@ -22,6 +22,84 @@ namespace ALNoor.Api.Shared.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.AttendanceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ConnectionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("FirstJoinedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastLeftAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId", "StudentId")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "SessionId");
+
+                    b.ToTable("Attendance", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Attendance_Status", "\"Status\" IN ('Present','Absent')");
+                        });
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.AttendanceSegment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AttendanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("JoinedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LeftAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ParticipantSid")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttendanceId")
+                        .HasDatabaseName("IX_AttendanceSegments_Open")
+                        .HasFilter("\"LeftAt\" IS NULL");
+
+                    b.HasIndex("AttendanceId", "ParticipantSid")
+                        .IsUnique();
+
+                    b.ToTable("AttendanceSegments");
+                });
+
             modelBuilder.Entity("ALNoor.Api.Shared.Data.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -185,6 +263,9 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset?>("TeacherLastSeenAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
@@ -367,6 +448,38 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.UsageAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AllowanceMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ThresholdPercent")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsedMinutes")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month", "ThresholdPercent")
+                        .IsUnique();
+
+                    b.ToTable("UsageAlerts", t =>
+                        {
+                            t.HasCheckConstraint("CK_UsageAlerts_Threshold", "\"ThresholdPercent\" BETWEEN 1 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("ALNoor.Api.Shared.Data.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -437,6 +550,81 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('Teacher','Student','Admin')");
                         });
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.WebhookEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EventCreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ParticipantIdentity")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RoomName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
+                    b.HasIndex("RoomName", "EventCreatedAt");
+
+                    b.ToTable("WebhookEvents");
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.AttendanceRecord", b =>
+                {
+                    b.HasOne("ALNoor.Api.Shared.Data.ClassSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ALNoor.Api.Shared.Data.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.AttendanceSegment", b =>
+                {
+                    b.HasOne("ALNoor.Api.Shared.Data.AttendanceRecord", null)
+                        .WithMany("Segments")
+                        .HasForeignKey("AttendanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ALNoor.Api.Shared.Data.AuditLog", b =>
@@ -551,6 +739,11 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.AttendanceRecord", b =>
+                {
+                    b.Navigation("Segments");
                 });
 
             modelBuilder.Entity("ALNoor.Api.Shared.Data.Class", b =>

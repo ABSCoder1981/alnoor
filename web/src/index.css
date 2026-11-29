@@ -430,3 +430,49 @@ textarea {
   min-height: 1.5rem;
   color: #4a4a45;
 }
+
+/* Phase 5: status banners (dark text on light amber keeps contrast above 4.5:1) */
+.banner {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-accent);
+}
+
+.banner.warning {
+  background: #fff4ce;
+  color: var(--color-text);
+}
+
+.banner.danger {
+  background: #fdecea;
+  border-color: var(--color-error);
+  color: var(--color-text);
+}
+
+/* Attendance tables scroll sideways on phones instead of widening the page. */
+.table-wrap {
+  overflow-x: auto;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.data th,
+table.data td {
+  padding: 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+  white-space: nowrap;
+}
+
+.present {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.absent {
+  color: var(--color-error);
+}

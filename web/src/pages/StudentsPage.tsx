@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { errorText } from '../api/client'
 import { studentsApi } from '../api/endpoints'
 import type { Student } from '../api/types'
@@ -76,6 +77,7 @@ export function StudentsPage() {
                       </div>
                     </div>
                     <div className="actions">
+                      <Link to={`/students/${s.id}/attendance`}>Attendance</Link>
                       <button type="button" className="secondary" onClick={() => setEditing(s)}>
                         Edit
                       </button>

@@ -63,3 +63,57 @@ export interface JoinInfo {
   roomName: string
   identity: string
 }
+
+export type AttendanceStatus = 'Present' | 'Absent'
+
+export interface AttendanceRecord {
+  studentId: string
+  fullName: string
+  status: AttendanceStatus
+  firstJoinedAt: string | null
+  lastLeftAt: string | null
+  durationSeconds: number
+  connectionCount: number
+  isConnected: boolean
+}
+
+export interface SessionAttendance {
+  session: Session
+  records: AttendanceRecord[]
+}
+
+export interface ClassAttendanceItem {
+  sessionId: string
+  startedAt: string
+  endedAt: string | null
+  status: 'Live' | 'Ended'
+  endReason: 'Teacher' | 'Timeout' | 'System' | null
+  presentCount: number
+  absentCount: number
+}
+
+export interface StudentAttendanceItem {
+  sessionId: string
+  classId: string
+  classTitle: string
+  startedAt: string
+  endedAt: string | null
+  status: AttendanceStatus
+  durationSeconds: number
+}
+
+export interface Paged<T> {
+  items: T[]
+  page: number
+  pageSize: number
+  totalCount: number
+}
+
+/** LiveKit participant-minutes this month (PRD 14.8). alertPercent: 60, 80 or 95 once reached. */
+export interface Usage {
+  month: string
+  usedMinutes: number
+  allowanceMinutes: number
+  percent: number
+  alertPercent: number | null
+}

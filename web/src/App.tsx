@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router'
 import { useAuth } from './auth/useAuth'
+import { SessionAttendancePage, StudentAttendancePage } from './pages/AttendancePages'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { ClassDetailPage, ClassListPage, NewClassPage } from './pages/ClassPages'
 import { DashboardPage } from './pages/DashboardPage'
@@ -57,6 +58,8 @@ function App() {
           <Route path="/classes/new" element={<NewClassPage />} />
           <Route path="/classes/:classId" element={<ClassDetailPage />} />
           <Route path="/students" element={<StudentsPage />} />
+          <Route path="/students/:studentId/attendance" element={<StudentAttendancePage />} />
+          <Route path="/sessions/:sessionId/attendance" element={<SessionAttendancePage />} />
           <Route
             path="/classroom/:sessionId"
             element={

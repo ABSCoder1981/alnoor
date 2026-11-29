@@ -1,5 +1,17 @@
 import { request } from './client'
-import type { ClassSummary, EnrolledStudent, JoinInfo, SaveClass, Session, Student } from './types'
+import type {
+  ClassAttendanceItem,
+  ClassSummary,
+  EnrolledStudent,
+  JoinInfo,
+  Paged,
+  SaveClass,
+  Session,
+  SessionAttendance,
+  Student,
+  StudentAttendanceItem,
+  Usage,
+} from './types'
 
 const id = (value: string) => encodeURIComponent(value)
 
@@ -37,4 +49,16 @@ export const sessionsApi = {
     request<{ mutedCount: number }>(`/api/sessions/${id(sessionId)}/participants/mute-all`, { method: 'POST' }),
   remove: (sessionId: string, userId: string) =>
     request<void>(`/api/sessions/${id(sessionId)}/participants/${id(userId)}/remove`, { method: 'POST', body: {} }),
+}
+
+export const attendanceApi = {
+  session: (sessionId: string) => request<SessionAttendance>(`/api/sessions/${id(sessionId)}/attendance`),
+  forClass: (classId: string, page = 1, pageSize = 20) =>
+    request<Paged<ClassAttendanceItem>>(`/api/classes/${id(classId)}/attendance?page=${page}&pageSize=${pageSize}`),
+  forStudent: (studentId: string, page = 1, pageSize = 20) =>
+    request<Paged<StudentAttendanceItem>>(`/api/students/${id(studentId)}/attendance?page=${page}&pageSize=${pageSize}`),
+}
+
+export const usageApi = {
+  current: () => request<Usage>('/api/usage/current'),
 }

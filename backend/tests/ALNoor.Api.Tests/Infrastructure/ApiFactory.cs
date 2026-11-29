@@ -39,6 +39,8 @@ public sealed class ApiFactory(string connectionString, string environment = "Te
             // Generous limits so normal tests are not throttled; rate-limit tests override these.
             ["Auth:LoginPolicy:LoginRequestsPerMinutePerIp"] = "10000",
             ["Auth:LoginPolicy:LoginRequestsPerMinutePerPhone"] = "10000",
+            // Tests run the session monitor themselves (SessionMonitor.RunOnceAsync).
+            ["Sessions:MonitorEnabled"] = "false",
         };
         if (overrides is not null)
         {

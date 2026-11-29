@@ -20,6 +20,10 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
     public DbSet<ClassStudent> ClassStudents => Set<ClassStudent>();
     public DbSet<ClassSession> ClassSessions => Set<ClassSession>();
     public DbSet<SessionParticipantBlock> SessionParticipantBlocks => Set<SessionParticipantBlock>();
+    public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+    public DbSet<AttendanceSegment> AttendanceSegments => Set<AttendanceSegment>();
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+    public DbSet<UsageAlert> UsageAlerts => Set<UsageAlert>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -140,6 +144,47 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.BlockedByUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => ClassSessions.Any(s => s.Id == x.SessionId));
+        });
+
+        modelBuilder.Entity<AttendanceRecord>(e =>
+        {
+            e.ToTable("Attendance", t => t.HasCheckConstraint("CK_Attendance_Status", "\"Status\" IN ('Present','Absent')"));
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            // One record per student per session (FR-ATT-03); history lookups by student.
+            e.HasIndex(x => new { x.SessionId, x.StudentId }).IsUnique();
+            e.HasIndex(x => new { x.StudentId, x.SessionId });
+            e.HasOne(x => x.Session).WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Segments).WithOne().HasForeignKey(x => x.AttendanceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => ClassSessions.Any(s => s.Id == x.SessionId));
+        });
+
+        modelBuilder.Entity<AttendanceSegment>(e =>
+        {
+            e.Property(x => x.ParticipantSid).HasMaxLength(64);
+            e.Property(x => x.CloseReason).HasMaxLength(20);
+            e.HasIndex(x => new { x.AttendanceId, x.ParticipantSid }).IsUnique();
+            // Find open segments fast (PRD 15.3).
+            e.HasIndex(x => x.AttendanceId).HasFilter("\"LeftAt\" IS NULL").HasDatabaseName("IX_AttendanceSegments_Open");
+            e.HasQueryFilter(x => AttendanceRecords.Any(a => a.Id == x.AttendanceId));
+        });
+
+        // System tables (no tenant): webhooks arrive without a user, usage is per LiveKit project.
+        modelBuilder.Entity<WebhookEvent>(e =>
+        {
+            e.Property(x => x.EventId).HasMaxLength(64);
+            e.Property(x => x.EventType).HasMaxLength(40);
+            e.Property(x => x.RoomName).HasMaxLength(64);
+            e.Property(x => x.ParticipantIdentity).HasMaxLength(64);
+            e.Property(x => x.Payload).HasColumnType("jsonb");
+            e.HasIndex(x => x.EventId).IsUnique();
+            e.HasIndex(x => new { x.RoomName, x.EventCreatedAt });
+        });
+
+        modelBuilder.Entity<UsageAlert>(e =>
+        {
+            e.HasIndex(x => new { x.Month, x.ThresholdPercent }).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("CK_UsageAlerts_Threshold", "\"ThresholdPercent\" BETWEEN 1 AND 100"));
         });
     }
 }

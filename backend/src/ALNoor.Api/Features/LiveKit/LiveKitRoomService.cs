@@ -14,7 +14,8 @@ public sealed record LiveKitParticipant(
     string Name,
     DateTimeOffset? JoinedAt,
     IReadOnlyList<LiveKitTrack> Tracks,
-    IReadOnlyDictionary<string, string> Attributes)
+    IReadOnlyDictionary<string, string> Attributes,
+    string Sid = "")
 {
     public LiveKitTrack? Microphone => Tracks.FirstOrDefault(t => t.Source == "MICROPHONE");
 
@@ -172,6 +173,6 @@ public sealed class LiveKitRoomService(HttpClient http, LiveKitTokenService toke
             ? a.EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.String).ToDictionary(x => x.Name, x => x.Value.GetString()!)
             : new Dictionary<string, string>();
 
-        return new LiveKitParticipant(Text(p, "identity"), Text(p, "name"), joined, tracks, attributes);
+        return new LiveKitParticipant(Text(p, "identity"), Text(p, "name"), joined, tracks, attributes, Text(p, "sid"));
     }
 }
