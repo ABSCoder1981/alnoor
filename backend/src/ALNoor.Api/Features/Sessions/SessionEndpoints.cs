@@ -189,6 +189,18 @@ internal static class SessionEndpoints
             return Problems.Forbidden("REMOVED_FROM_SESSION", "The teacher removed you from this class. You can join the next one.");
         }
 
+        // LiveKit deletes a room that stays empty past its empty timeout (e.g. the teacher started the class
+        // and joined later), while the session is still live in our database. Room auto-create is off, so
+        // recreate it here, after every authorization check. CreateRoom returns the room if it already exists.
+        try
+        {
+            await rooms.CreateRoomAsync(row.Session.RoomName, ct);
+        }
+        catch (LiveKitUnavailableException)
+        {
+            return RtcUnavailable();
+        }
+
         if (!isTeacher)
         {
             IReadOnlyList<LiveKitParticipant> inRoom;

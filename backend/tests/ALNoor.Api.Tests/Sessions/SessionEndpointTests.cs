@@ -206,6 +206,55 @@ public sealed class SessionEndpointTests(DatabaseApiFixture fx) : IClassFixture<
     }
 
     [Fact]
+    public async Task Join_recreates_a_room_that_livekit_closed_while_the_session_is_live()
+    {
+        using var s = await SetupAsync();
+        using var outsider = await SetupAsync(students: 1);
+        var sessionId = await StartAsync(s);
+        var room = await RoomOfAsync(s, sessionId);
+
+        // LiveKit deletes a room that stays empty past its empty timeout (teacher started, joined much later).
+        await fx.Api.Rooms.DeleteRoomAsync(room, Ct);
+        Assert.False(fx.Api.Rooms.RoomExists(room));
+
+        // Unauthorized joins do not bring the room back.
+        using var stranger = await fx.ClientForAsync(outsider.Students[0].Phone);
+        using var refused = await stranger.PostAsync($"/api/sessions/{sessionId}/join", null, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.False(fx.Api.Rooms.RoomExists(room));
+
+        // An enrolled student (or the teacher) joining the live session recreates it.
+        using var student = await fx.ClientForAsync(s.Students[0].Phone);
+        using var join = await student.PostAsync($"/api/sessions/{sessionId}/join", null, Ct);
+        Assert.Equal(HttpStatusCode.OK, join.StatusCode);
+        Assert.True(fx.Api.Rooms.RoomExists(room));
+
+        // After the class ends, joins are refused and the room stays closed.
+        (await s.Teacher.PostAsync($"/api/sessions/{sessionId}/end", null, Ct)).Dispose();
+        using var afterEnd = await s.Teacher.PostAsync($"/api/sessions/{sessionId}/join", null, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, afterEnd.StatusCode);
+        Assert.False(fx.Api.Rooms.RoomExists(room));
+    }
+
+    [Fact]
+    public async Task Join_reports_rtc_unavailable_when_livekit_is_down()
+    {
+        using var s = await SetupAsync(students: 0);
+        var sessionId = await StartAsync(s);
+        fx.Api.Rooms.Unavailable = true;
+        try
+        {
+            using var join = await s.Teacher.PostAsync($"/api/sessions/{sessionId}/join", null, Ct);
+            Assert.Equal(HttpStatusCode.BadGateway, join.StatusCode);
+            Assert.Equal("RTC_UNAVAILABLE", (await BodyAsync(join)).GetProperty("code").GetString());
+        }
+        finally
+        {
+            fx.Api.Rooms.Unavailable = false;
+        }
+    }
+
+    [Fact]
     public async Task Room_holds_nine_students_and_the_teacher_slot_is_reserved()
     {
         using var s = await SetupAsync(students: 9);

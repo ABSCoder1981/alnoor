@@ -17,6 +17,7 @@ type Phase =
   | { kind: 'live'; join: JoinInfo; devices: DeviceChoice }
   | { kind: 'ended'; message: string }
   | { kind: 'left' }
+  | { kind: 'lost' }
 
 /** Teacher live classroom (PRD 11.3 screens 5–7). */
 export function ClassroomPage() {
@@ -43,7 +44,11 @@ export function ClassroomPage() {
     if (reason === DisconnectReason.ROOM_DELETED) setPhase({ kind: 'ended', message: 'The class has ended.' })
     else if (reason === DisconnectReason.PARTICIPANT_REMOVED) setPhase({ kind: 'ended', message: 'You were disconnected from the class.' })
     else if (reason === DisconnectReason.CLIENT_INITIATED) setPhase({ kind: 'left' })
-    else setPhase({ kind: 'ended', message: 'The connection to the class was lost.' })
+    else {
+      // Network drop or the room could not be reached: the class may still be live, so offer to join again.
+      void queryClient.invalidateQueries({ queryKey: ['session', sessionId] })
+      setPhase({ kind: 'lost' })
+    }
   }
 
   return (
@@ -64,6 +69,17 @@ export function ClassroomPage() {
             <div className="actions">
               <button type="button" onClick={() => setPhase({ kind: 'check' })}>
                 Rejoin
+              </button>
+              <Link to={`/classes/${session.data.classId}`}>Back to class</Link>
+            </div>
+          </section>
+        ) : phase.kind === 'lost' ? (
+          <section className="card" role="alert">
+            <h2>Connection lost</h2>
+            <p>The connection to the class was lost. The class is still live; join again to continue.</p>
+            <div className="actions">
+              <button type="button" onClick={() => setPhase({ kind: 'check' })}>
+                Join again
               </button>
               <Link to={`/classes/${session.data.classId}`}>Back to class</Link>
             </div>
@@ -92,6 +108,7 @@ export function ClassroomPage() {
               audio={phase.devices.microphoneId ? { deviceId: phase.devices.microphoneId } : true}
               video={false}
               onDisconnected={onDisconnected}
+              onError={() => setPhase({ kind: 'lost' })}
             >
               <TeacherRoom session={session.data} />
               <RoomAudioRenderer />
