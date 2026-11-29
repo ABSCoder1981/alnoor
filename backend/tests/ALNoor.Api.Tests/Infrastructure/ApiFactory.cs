@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ALNoor.Api.Tests.Infrastructure;
 
@@ -28,6 +29,10 @@ public sealed class ApiFactory(string connectionString, string environment = "Te
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
+        // No log output from in-memory test servers. On Windows the default providers include the Windows Event Log,
+        // which filled the system log with test errors and is a likely cause of a rare ObjectDisposedException when
+        // parallel test hosts shut down after a failed start.
+        builder.ConfigureLogging(logging => logging.ClearProviders());
         var settings = new Dictionary<string, string?>
         {
             ["ConnectionStrings:Default"] = connectionString,

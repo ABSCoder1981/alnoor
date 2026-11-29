@@ -4,7 +4,7 @@ Live online Quran classes for one teacher and small groups of students: an Andro
 
 - Requirements: [docs/PRD.md](docs/PRD.md) (approved v1.0) is the source of truth.
 - Engineering rules for contributors and AI assistants: [CLAUDE.md](CLAUDE.md).
-- Status: **Phase 5 – attendance and reliability**: LiveKit webhooks, attendance per class and student, automatic class end after 10 minutes without the teacher, automatic reconnection, audio-only on a weak connection, pause for phone calls, LiveKit usage alerts (PRD section 26). Next: Phase 6 (security and full device testing). Phase 2 recitation tests are still to be run. Decisions: [docs/adr/](docs/adr/), audio tests: [docs/audio-decisions.md](docs/audio-decisions.md).
+- Status: **Phase 6 – security and testing**: security review done, device test plan in [docs/test-plan.md](docs/test-plan.md); device tests and recitation tests round 2 are to be run with real phones. Built so far: accounts, classes, live classroom with moderation, attendance from LiveKit webhooks, automatic class end, automatic reconnection, audio-only on a weak connection, pause for phone calls, usage alerts (PRD section 26). Decisions: [docs/adr/](docs/adr/), audio tests: [docs/audio-decisions.md](docs/audio-decisions.md).
 
 ## Repository layout
 
@@ -45,6 +45,8 @@ dotnet ef database update --project src/ALNoor.Api
 dotnet run --project src/ALNoor.Api -- seed-teacher --name "Teacher Name" --phone +919800000000
 #    Forgotten teacher password (PRD Q9):
 #    dotnet run --project src/ALNoor.Api -- reset-teacher-password --phone +919800000000
+#    Delete a deactivated student and all their data on request (PRD 21.2; asks for --confirm DELETE):
+#    dotnet run --project src/ALNoor.Api -- delete-student --phone +919800000001 --confirm DELETE
 
 # 5. Local LiveKit server (Windows; keep this terminal open). Downloads a pinned, checksum-verified
 #    livekit-server into .tools/, creates dev keys in .env and stores LiveKit settings in user-secrets.
@@ -76,6 +78,8 @@ The web app reads the API address from `VITE_API_BASE_URL` (see [web/.env.exampl
 | Backend | `cd backend && dotnet test`. Database tests use Testcontainers, or a native PostgreSQL when `ALNOOR_TEST_POSTGRES` is set to a connection string for a role with `CREATEDB` (each test class gets its own throwaway database). Tests that cannot run are **reported as skipped** (not passed); in CI they fail instead. LiveKit-server tests use Docker, or a running `livekit-server` when `ALNOOR_TEST_LIVEKIT` is set to its http URL (start it with `LIVEKIT_KEYS="fixture-key: fixture-secret-0123456789-abcdefghijklmnop"`) |
 | Web | `cd web && npm test && npm run lint && npm run build` (on Windows, run from a terminal whose path starts with an upper-case `C:`; a lower-case `c:` makes Vitest load twice and fail) |
 | Android | `cd android && ./gradlew testDebugUnitTest` |
+
+Manual device and network tests, and what each PRD test case is covered by: [docs/test-plan.md](docs/test-plan.md).
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all three on every push and pull request, including the database tests and dependency vulnerability checks.
 

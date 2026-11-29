@@ -103,6 +103,7 @@ builder.Services.AddScoped<AttendanceRecorder>();
 builder.Services.AddScoped<SessionCloser>();
 builder.Services.AddScoped<UsageService>();
 builder.Services.AddScoped<WebhookProcessor>();
+builder.Services.AddScoped<RetentionService>();
 builder.Services.AddSingleton<LiveKitWebhookVerifier>();
 builder.Services.AddSingleton<SessionMonitor>();
 builder.Services.AddHostedService(services => services.GetRequiredService<SessionMonitor>());

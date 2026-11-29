@@ -173,7 +173,7 @@
     <string name="classroom_teacher_not_here">The teacher is not connected.</string>
     <string name="classroom_muted_by_teacher">The teacher muted you. Tap Mic to unmute when asked.</string>
     <string name="classroom_muted_everyone">The teacher muted everyone. Tap Mic to unmute when asked.</string>
-    <string name="classroom_mic_permission">Microphone permission is needed to take part. Allow it in Settings &gt; Apps &gt; ALNoor &gt; Permissions.</string>
+    <string name="classroom_mic_permission">The microphone is not allowed, so you can listen but not speak. To speak, allow Microphone in Settings &gt; Apps &gt; ALNoor &gt; Permissions.</string>
     <string name="classroom_mic_explain">The microphone is needed so your teacher can hear your recitation.</string>
     <string name="classroom_ended_title">Class ended</string>
     <string name="classroom_ended_body">The class has ended.</string>
@@ -194,6 +194,9 @@
     <string name="classroom_duration">You were in class for %1$d min.</string>
     <string name="classroom_back">Back to dashboard</string>
     <string name="classroom_rejoin">Rejoin</string>
+    <string name="classroom_listen_only">Join and listen only</string>
+    <string name="classroom_camera_permission">The camera is not allowed. To use it, allow Camera in Settings &gt; Apps &gt; ALNoor &gt; Permissions.</string>
+    <string name="open_settings">Open settings</string>
     <string name="attendance_title">Attendance</string>
     <string name="attendance_my">My attendance</string>
     <string name="attendance_open">Attendance</string>

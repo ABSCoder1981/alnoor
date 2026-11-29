@@ -64,7 +64,10 @@ class ClassroomService : Service() {
     private fun promote(state: ClassroomState) {
         var type = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            // Android 14+ refuses a microphone service without the mic permission: a listen-only student (T17) gets
+            // a media-playback service, which keeps the class audio playing with the screen off.
+            val micAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            type = if (micAllowed) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             val cameraAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
             if (state.cameraOn && cameraAllowed) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
         }

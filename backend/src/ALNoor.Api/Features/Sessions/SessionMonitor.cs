@@ -34,6 +34,8 @@ public sealed class SessionsOptions
 public sealed class SessionMonitor(
     IServiceScopeFactory scopes, IOptions<SessionsOptions> options, TimeProvider time, ILogger<SessionMonitor> log) : BackgroundService
 {
+    private DateTimeOffset? _lastRetentionRun;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.MonitorEnabled)
@@ -79,6 +81,15 @@ public sealed class SessionMonitor(
         using (var scope = scopes.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<UsageService>().RaiseAlertsAsync(ct);
+        }
+
+        // Data retention (PRD M13), once a day.
+        var now = time.GetUtcNow();
+        if (_lastRetentionRun is null || now - _lastRetentionRun >= TimeSpan.FromDays(1))
+        {
+            using var scope = scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<RetentionService>().CleanAsync(ct);
+            _lastRetentionRun = now;
         }
     }
 

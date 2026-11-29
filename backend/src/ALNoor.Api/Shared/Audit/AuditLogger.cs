@@ -40,6 +40,7 @@ public static class AuditActions
     public const string StudentActivated = "student.activated";
     public const string StudentDeactivated = "student.deactivated";
     public const string StudentPasswordReset = "student.password_reset";
+    public const string StudentDeleted = "student.deleted";
     public const string TeacherCreated = "teacher.created";
     public const string TeacherPasswordReset = "teacher.password_reset";
     public const string ClassCreated = "class.created";

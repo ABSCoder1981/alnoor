@@ -118,10 +118,13 @@ fun ClassroomScreen(manager: ClassroomManager, sessionId: String, classTitle: St
     }
 
     when {
+        // T17: without the mic the student can still listen; the Mic button asks again later.
         micDenied -> Centered {
             Text(stringResource(R.string.classroom_mic_explain))
             Text(stringResource(R.string.classroom_mic_permission), color = MaterialTheme.colorScheme.error)
-            Button(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
+            Button(onClick = { micDenied = false; joinNow() }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.classroom_listen_only)) }
+            OutlinedButton(onClick = { openAppSettings(context) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.open_settings)) }
+            TextButton(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
         }
         state.status == ClassroomStatus.Ended -> EndedScreen(state, onRejoin = {
             manager.reset()
@@ -150,6 +153,14 @@ fun ClassroomScreen(manager: ClassroomManager, sessionId: String, classTitle: St
 
 private fun granted(context: android.content.Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+/** The app's page in system settings, where a refused permission can be allowed (PRD 21.1 "Device permissions"). */
+private fun openAppSettings(context: android.content.Context) {
+    context.startActivity(
+        android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
 
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
@@ -209,7 +220,18 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
     var showParticipants by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
     var actionError by remember { mutableStateOf<ApiException?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) manager.toggleCamera() }
+    var permissionNotice by remember { mutableStateOf<Int?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) manager.toggleCamera() else permissionNotice = R.string.classroom_camera_permission // T18
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) {
+            permissionNotice = null
+            manager.toggleMic()
+        } else {
+            permissionNotice = R.string.classroom_mic_permission
+        }
+    }
 
     fun run(block: suspend () -> Unit) {
         actionError = null
@@ -270,6 +292,14 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
             }
         }
         actionError?.let { ErrorMessage(it) }
+        permissionNotice?.let { text ->
+            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(text), modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                    TextButton(onClick = { openAppSettings(context) }) { Text(stringResource(R.string.open_settings)) }
+                }
+            }
+        }
 
         // Teacher tile: top ~40% (PRD 11.2 layout). Video when the camera is on, otherwise initials.
         Box(Modifier.fillMaxWidth().weight(0.4f)) {
@@ -282,7 +312,7 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val big = Modifier.weight(1f).heightIn(min = 64.dp)
-            FilledTonalButton(onClick = manager::toggleMic, modifier = big, colors = if (state.micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+            FilledTonalButton(onClick = { if (state.micOn || granted(context, Manifest.permission.RECORD_AUDIO)) manager.toggleMic() else micPermission.launch(Manifest.permission.RECORD_AUDIO) }, modifier = big, colors = if (state.micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Text(stringResource(if (state.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off))
             }
             FilledTonalButton(
