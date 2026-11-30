@@ -78,6 +78,13 @@ code=$(api -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
 [ "$code" = 401 ] || fail "wrong password returned $code"
 docker logs alnoor-api-1 2>&1 | grep -q "$PASSWORD" && fail "password found in logs"
 
+step "Without a backup certificate, backups are off and nothing fails (owner decision 2026-11-30)"
+mv "$ALNOOR_HOME/backup-cert.pem" "$WORK/cert-aside.pem"
+logged bash "$ALNOOR_HOME/current/deploy/server/backup.sh" daily
+grep -q "Backups are turned off" "$WORK/last-command.log" || fail "no 'backups off' message"
+[ -z "$(ls -A "$ALNOOR_HOME/backups/daily")" ] || fail "a backup was written although backups are off"
+mv "$WORK/cert-aside.pem" "$ALNOOR_HOME/backup-cert.pem"
+
 step "Backup is encrypted, and restores with the private key"
 logged bash "$ALNOOR_HOME/current/deploy/server/backup.sh" daily
 backup="$(ls -1t "$ALNOOR_HOME"/backups/daily/*.dump.cms | head -1)"

@@ -11,25 +11,22 @@ free plans: Oracle Cloud Always Free, LiveKit Cloud Build, Cloudflare Pages Free
 | Video/audio | LiveKit Cloud project `wss://aln-u8u6x2ms.livekit.cloud` (Build plan, hard cap, no charges) | The API creates rooms; LiveKit sends webhooks to the API. |
 | Teacher web app | Cloudflare Pages (static files from `web/dist`) | Security headers from `dist/_headers`. |
 | Student app | Signed APK, shared by private link | Talks only to the HTTPS API. |
-| Backups | On the server (encrypted) + optional copy in an Oracle Object Storage bucket | Only the owner's PC can decrypt them. |
+| Backups | **Off** (owner decision 2026-11-30) | Can be turned on later without code changes (section 8). |
 
 **API address without a domain:** the server's public IP address, with a free Let's Encrypt certificate for that
 IP (short-lived, renewed automatically by Caddy). Free `*.sslip.io` style names were rejected: sslip.io is not on
 the Public Suffix List, so all of its users share one Let's Encrypt limit and certificates can fail. A domain can
 be added later (section 9) without changing anything else.
 
-## 2. Keys you keep on your PC (one time)
+## 2. App signing key (automatic)
 
-Run these yourself; they ask for passwords at hidden prompts. **Make a copy of both folders on a USB stick**, and
-write the passwords down separately. Never put them in Git, chat or email.
+Android installs only signed apps. The first `scripts\build-release-apk.ps1` run creates the key in
+`%USERPROFILE%\ALNoor-release-key\` with a random password stored next to it, encrypted with Windows DPAPI (only
+this Windows user on this PC can read it). Nothing has to be typed or remembered. Never put the folder in Git,
+chat or email.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\new-backup-key.ps1        # -> %USERPROFILE%\ALNoor-backup-key\
-powershell -ExecutionPolicy Bypass -File scripts\new-release-keystore.ps1  # -> %USERPROFILE%\ALNoor-release-key\
-```
-
-- Losing the **backup key** means backups cannot be restored.
-- Losing the **release keystore** means app updates cannot be installed over the old app (students must uninstall).
+Owner decision (2026-11-30): no USB copy. If the PC or the folder is lost, a new key is made and every student
+uninstalls the old app once, installs the new APK and logs in again. Students never deal with keys.
 
 ## 3. Accounts (owner creates them; all free)
 
@@ -37,8 +34,8 @@ powershell -ExecutionPolicy Bypass -File scripts\new-release-keystore.ps1  # -> 
    `https://<project>.pages.dev`; this is the `WEB_ORIGIN`.
 2. **Uptime monitor** (e.g. UptimeRobot free): HTTP(S) monitor on `https://<API_HOST>/health` every 5 minutes, alert
    by email. This is also the "monitor application health after deployment" check.
-3. Optional **backup heartbeat** (e.g. healthchecks.io free): a check expecting one ping per day; put its ping URL in
-   `/opt/alnoor/backup-ping-url` on the server. You are emailed if a nightly backup does not happen.
+3. Only if backups are turned on (section 8): a **backup heartbeat** (e.g. healthchecks.io free) whose ping URL goes
+   in `/opt/alnoor/backup-ping-url` on the server.
 
 ## 4. LiveKit Cloud settings
 
@@ -53,7 +50,7 @@ In the LiveKit Cloud dashboard, project `aln`:
 ## 5. First setup of the server
 
 Needs: the server's public IP (written to `%USERPROFILE%\.oci\alnoor-ids.env` when it was created), the SSH key
-`%USERPROFILE%\.ssh\alnoor_oracle`, and sections 2–4 done. All code must be committed, pushed, and green in CI.
+`%USERPROFILE%\.ssh\alnoor_oracle`, and sections 3–4 done. All code must be committed, pushed, and green in CI.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Setup -WebOrigin https://<project>.pages.dev
@@ -62,8 +59,8 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Setup -WebOrigin ht
 This:
 1. uploads the current commit;
 2. runs [deploy/server/setup.sh](../deploy/server/setup.sh) with sudo: updates, Docker, firewall (80/443), SSH
-   keys-only, 2 GB swap, automatic security updates, nightly backup job;
-3. copies the **public** backup certificate to the server;
+   keys-only, 2 GB swap, automatic security updates, nightly backup job (does nothing while backups are off);
+3. copies the public backup certificate to the server, only if one exists (backups are off by default);
 4. runs [deploy/server/configure.sh](../deploy/server/configure.sh), which asks for the LiveKit API key and
    **secret (hidden prompt)** and generates the database password and token signing key into `/opt/alnoor/.env`
    (chmod 600). Nobody sees these values;
@@ -122,6 +119,17 @@ hour), so it installs over the previous one.
 
 ## 8. Backups and restore (PRD 22.3, AC-11)
 
+**Status: OFF.** Owner decision 2026-11-30: no backups for the pilot, to keep it simple. Accepted risk: if the server
+is lost (hardware fault, or Oracle reclaims an idle Always Free server), all data is lost — teacher and student
+accounts, classes and attendance — and the teacher adds the students again on a new server. The scripts stay in
+place and are tested in CI, so backups can be turned on at any time:
+
+1. `powershell -ExecutionPolicy Bypass -File scripts\new-backup-key.ps1` (asks for a passphrase; keep the folder and
+   passphrase safe — without them backups cannot be restored).
+2. Copy `%USERPROFILE%\ALNoor-backup-key\backup-cert.pem` to the server as `/opt/alnoor/backup-cert.pem`.
+
+From then on, everything below applies.
+
 - **Nightly** at 03:00 India time: `pg_dump`, encrypted to your public certificate, 7 daily + 4 weekly kept in
   `/opt/alnoor/backups`. Plus one before every deploy (last 3 kept). Log: `/opt/alnoor/logs/backup.log`.
 - **Off-site copy** (recommended): create an Oracle Object Storage bucket (Always Free: 20 GB) with a lifecycle rule
@@ -144,10 +152,10 @@ and `deploy.sh --restart`. Then update the LiveKit webhook URL and rebuild the w
 
 | Risk | What to do |
 |---|---|
-| **Oracle reclaims idle Always Free servers** (CPU, network and memory all under 20% for 7 days). Light use by one class may look idle. | Watch for Oracle's warning email; the uptime monitor shows when the server is gone. Restore per section 8 if it happens. Upgrading the account to Pay As You Go removes this rule but needs the owner's decision (it is not done). |
+| **Oracle reclaims idle Always Free servers** (CPU, network and memory all under 20% for 7 days). Light use by one class may look idle. | Watch for Oracle's warning email; the uptime monitor shows when the server is gone. With backups off, data is lost: create a new server (section 5) and the teacher adds the students again. Upgrading the account to Pay As You Go removes this rule but needs the owner's decision (it is not done). |
 | LiveKit Build plan: 5,000 participant-minutes / month, hard cap | The app warns at 60/80/95% (dashboard card + audit log). At 80% the owner decides (PRD Q3). |
 | Let's Encrypt IP certificates last about 6 days | Caddy renews them automatically; the uptime monitor alerts if HTTPS fails. |
-| One server, no standby | Nightly encrypted backups + documented rebuild (R7). |
+| One server, no standby, **no backups** (owner decision 2026-11-30) | Documented rebuild (section 5); data is not recoverable. Backups can be turned on any time (section 8). |
 | No separate testing environment yet (PRD 22.1) | CI runs the whole production stack on every push (deploy, backup, restore, rollback). A `test-api` stack on the same server can be added if needed. |
 
 ## 11. Secrets checklist
@@ -155,6 +163,6 @@ and `deploy.sh --restart`. Then update the LiveKit webhook URL and rebuild the w
 - `/opt/alnoor/.env` on the server only (chmod 600). Never copied off the server, never in Git.
 - LiveKit secret: typed at the hidden prompt of `configure.sh`. If it leaks: create a new key in LiveKit, run
   `configure.sh --change-livekit` and `deploy.sh --restart`, then delete the old key.
-- Backup private key and release keystore: only on the owner's PC and USB copy.
+- App signing key (and the backup key, if backups are turned on): only on the owner's PC; no USB copy (owner decision).
 - The OCI API key on the PC (`%USERPROFILE%\.oci`) is only needed to manage the server; it can be deleted in the
   Oracle console when setup is finished.

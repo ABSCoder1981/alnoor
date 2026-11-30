@@ -28,7 +28,8 @@ param(
     # Public name of the API. Default: the server's IP address (free Let's Encrypt IP certificate; no domain needed).
     [string]$ApiHost,
     [string]$WebOrigin,
-    # Public certificate for encrypted backups (made by scripts/new-backup-key.ps1).
+    # Optional. Public certificate for encrypted backups (scripts/new-backup-key.ps1). Without it backups are off
+    # (owner decision 2026-11-30).
     [string]$BackupCert = (Join-Path $HOME 'ALNoor-backup-key\backup-cert.pem'),
     # Emergency only: deploy a commit whose CI result is not green.
     [switch]$SkipCiCheck
@@ -84,14 +85,17 @@ try {
     Remove-Item $archive
 
     if ($Setup) {
-        if (-not (Test-Path $BackupCert)) { throw "Backup certificate not found: $BackupCert. Run scripts\new-backup-key.ps1 first." }
         if (-not $WebOrigin) { throw 'Pass -WebOrigin, e.g. https://alnoor.pages.dev' }
         if (-not $ApiHost) { $ApiHost = $Server }
 
-        Write-Host 'Preparing the server (packages, Docker, firewall, backups) ...'
+        Write-Host 'Preparing the server (packages, Docker, firewall) ...'
         Invoke-Native ssh ($SshOptions + @('-t', $Target,
             "set -e; rm -rf /tmp/alnoor-setup; mkdir /tmp/alnoor-setup; tar -xzf /tmp/alnoor-$tag.tar.gz -C /tmp/alnoor-setup; sudo bash /tmp/alnoor-setup/deploy/server/setup.sh"))
-        Invoke-Native scp ($SshOptions + @('-q', $BackupCert, "${Target}:/opt/alnoor/backup-cert.pem"))
+        if (Test-Path $BackupCert) {
+            Invoke-Native scp ($SshOptions + @('-q', $BackupCert, "${Target}:/opt/alnoor/backup-cert.pem"))
+        } else {
+            Write-Host 'No backup certificate: database backups stay turned off.'
+        }
         Write-Host 'Production settings (you will be asked for the LiveKit API key and secret on the server) ...'
         # A new SSH session, so the docker group from setup.sh applies.
         Invoke-Native ssh ($SshOptions + @('-t', $Target,

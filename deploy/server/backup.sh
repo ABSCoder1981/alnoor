@@ -12,8 +12,13 @@ source "$(dirname "$0")/common.sh"
 
 KIND="${1:-daily}"
 CERT="$ALNOOR_HOME/backup-cert.pem"
-[ -f "$CERT" ] || die "$CERT is missing (copy the public certificate made by scripts/new-backup-key.ps1)."
 case "$KIND" in daily|predeploy) ;; *) die "usage: backup.sh daily|predeploy" ;; esac
+# Backups are OFF unless the owner puts a backup certificate on the server (owner decision 2026-11-30:
+# no backups for the pilot). To turn them on: docs/deployment.md section 8.
+if [ ! -f "$CERT" ]; then
+  log "Backups are turned off (no $CERT). Nothing was backed up."
+  exit 0
+fi
 
 dir="$BACKUPS/$KIND"
 file="$dir/alnoor-$(date -u +%Y%m%d-%H%M%S).dump.cms"

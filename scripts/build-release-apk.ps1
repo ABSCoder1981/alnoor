@@ -3,8 +3,9 @@
   Builds the signed release APK for students' phones (PRD section 22.3).
 
 .DESCRIPTION
-  Asks for the keystore password at a hidden prompt and gives it only to this one Gradle build (environment
-  variables of this process, cleared afterwards). The APK is checked with apksigner and copied to the Desktop.
+  The first time, it creates the signing key automatically (scripts\new-release-keystore.ps1). Its password is read
+  from the DPAPI-protected file next to the key and given only to this one Gradle build (environment variables of
+  this process, cleared afterwards). The APK is checked with apksigner and copied to the Desktop.
   The version code is taken from the date and hour, so each new build can be installed over the previous one.
 
 .EXAMPLE
@@ -22,10 +23,18 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 if ($ApiBaseUrl -notmatch '^https://[^/]+$') { throw 'ApiBaseUrl must be https://<host> (no path), e.g. https://203.0.113.10' }
-if (-not (Test-Path $Keystore)) { throw "Keystore not found: $Keystore. Run scripts\new-release-keystore.ps1 first." }
 if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
+if (-not (Test-Path $Keystore)) {
+    Write-Host 'No app signing key yet: creating it (one time only) ...'
+    & (Join-Path $PSScriptRoot 'new-release-keystore.ps1') -Keystore $Keystore
+}
 
-$secure = Read-Host 'Release keystore password' -AsSecureString
+$passwordFile = Join-Path (Split-Path $Keystore) 'password.dpapi'
+if (Test-Path $passwordFile) {
+    $secure = ConvertTo-SecureString (Get-Content $passwordFile -Raw).Trim()
+} else {
+    $secure = Read-Host 'Release keystore password' -AsSecureString
+}
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 $names = 'ALNOOR_KEYSTORE_FILE', 'ALNOOR_KEYSTORE_PASSWORD', 'ALNOOR_API_BASE_URL', 'ALNOOR_VERSION_CODE', 'ALNOOR_VERSION_NAME'
 try {
