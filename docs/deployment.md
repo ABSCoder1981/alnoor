@@ -30,8 +30,9 @@ uninstalls the old app once, installs the new APK and logs in again. Students ne
 
 ## 3. Accounts (owner creates them; all free)
 
-1. **Cloudflare** (Pages): create a Pages project named e.g. `alnoor` using *Direct Upload*. Its address is
-   `https://<project>.pages.dev`; this is the `WEB_ORIGIN`.
+1. **Cloudflare** (Pages): ✅ done 2026-11-30. Project `alnoor`, address **`https://alnoor-ajq.pages.dev`** (this is
+   the `WEB_ORIGIN`). It was created Git-connected; automatic production deployments are turned **off**, so only
+   builds deployed by the command in section 7 go live.
 2. **Uptime monitor** (e.g. UptimeRobot free): HTTP(S) monitor on `https://<API_HOST>/health` every 5 minutes, alert
    by email. This is also the "monitor application health after deployment" check.
 3. Only if backups are turned on (section 8): a **backup heartbeat** (e.g. healthchecks.io free) whose ping URL goes
@@ -105,8 +106,16 @@ cd web
 $env:VITE_API_BASE_URL = 'https://<API_HOST>'; npm run build:release; Remove-Item Env:VITE_API_BASE_URL
 ```
 
-Upload the `web/dist` folder in Cloudflare Pages (*Create deployment*). `dist/_headers` sets the security policy:
-the page may only talk to the API and `*.livekit.cloud`. Try it locally first with `npm run preview`.
+Then upload it with Cloudflare's `wrangler` tool (pinned 4.169.1, installed in `.tools/wrangler`, not in Git;
+logged in once with only the Pages permission):
+
+```powershell
+.tools\wrangler\node_modules\.bin\wrangler pages deploy web\dist --project-name alnoor --branch main
+```
+
+`dist/_headers` sets the security policy: the page may only talk to the API and `*.livekit.cloud`. Try it locally
+first with `npm run preview`. To reinstall the tool: `npm install --prefix .tools\wrangler --save-exact wrangler@4.169.1`,
+then `wrangler login --scopes account:read user:read pages:write`.
 
 **Android**:
 
