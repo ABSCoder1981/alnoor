@@ -29,7 +29,8 @@ compose exec -T postgres pg_dump -U alnoor -d alnoor --format=custom --compress=
 mv "$file.part" "$file"
 log "Backup written: $file ($(du -h "$file" | cut -f1))"
 
-keep() { ls -1t "$1"/*.dump.cms 2>/dev/null | tail -n +"$(( $2 + 1 ))" | xargs -r rm -f; }
+# Keeps the newest N backups in a folder. An empty folder is fine (ls finds nothing; that is not an error).
+keep() { { ls -1t "$1"/*.dump.cms 2>/dev/null || true; } | tail -n +"$(( $2 + 1 ))" | xargs -r rm -f; }
 if [ "$KIND" = predeploy ]; then
   keep "$dir" 3
   exit 0
