@@ -11,6 +11,7 @@ set -euo pipefail
 # ALNOOR_HOME can be changed for the CI test of these scripts; on the server it is always /opt/alnoor.
 ALNOOR_HOME="${ALNOOR_HOME:-/opt/alnoor}"
 STATE="$ALNOOR_HOME/state"
+# shellcheck disable=SC2034 # used by backup.sh, which sources this file
 BACKUPS="$ALNOOR_HOME/backups"
 ENV_FILE="$ALNOOR_HOME/.env"
 
@@ -28,8 +29,7 @@ compose() {
 
 # Waits until the API answers its readiness check (database included) inside the Docker network.
 wait_for_api() {
-  local i
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     if compose exec -T caddy wget -q -O /dev/null http://api:8080/health 2>/dev/null; then
       return 0
     fi
