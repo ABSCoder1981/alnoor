@@ -1,6 +1,6 @@
 # Versions verified 2026-11-25 (latest stable). Pinned exactly; upgrade deliberately.
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 composeBom = "2026.11.01"
 activityCompose = "1.13.0"
@@ -15,7 +15,7 @@ datastore = "1.3.0"
 navigation = "2.10.2"
 tink = "1.24.0"
 # Must match the OkHttp version Retrofit/LiveKit resolve to (4.12.0).
-mockwebserver = "4.12.0"
+mockwebserver = "5.5.1"
 coroutinesTest = "1.11.0"
 
 [libraries]
