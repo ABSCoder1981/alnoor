@@ -12,7 +12,10 @@ step() { CURRENT_STEP="$*"; echo; echo "=== $*"; }
 # "::error::" lines become GitHub annotations, readable on the commit without opening the log.
 annotate() { [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=deploy test::$(printf '%s' "$*" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; }
 fail() { echo "TEST FAILED: $*" >&2; annotate "Step '$CURRENT_STEP': $*"; exit 1; }
-trap 'annotate "Step [$CURRENT_STEP]: command failed (line $LINENO): $BASH_COMMAND"' ERR
+# Runs a server script, keeping its output so a failure can be shown in the annotation.
+logged() { "$@" 2>&1 | tee "$WORK/last-command.log"; }
+trap 'annotate "Step [$CURRENT_STEP]: command failed (line $LINENO): $BASH_COMMAND
+$(tail -n 40 "$WORK/last-command.log" 2>/dev/null | cut -c1-400)"' ERR
 
 cleanup() {
   status=$?
@@ -56,7 +59,7 @@ TAG_BAD=badbad1
 
 step "First deploy ($TAG1)"
 release "$TAG1"
-bash "$ALNOOR_HOME/releases/$TAG1/deploy/server/deploy.sh" "$TAG1"
+logged bash "$ALNOOR_HOME/releases/$TAG1/deploy/server/deploy.sh" "$TAG1"
 [ "$(cat "$ALNOOR_HOME/state/current-tag")" = "$TAG1" ] || fail "current tag not recorded"
 [ "$(api https://localhost/health)" = "Healthy" ] || fail "health through Caddy (HTTPS)"
 docker port alnoor-postgres-1 >/dev/null 2>&1 && [ -n "$(docker port alnoor-postgres-1)" ] && fail "PostgreSQL port is published"
@@ -76,7 +79,7 @@ code=$(api -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
 docker logs alnoor-api-1 2>&1 | grep -q "$PASSWORD" && fail "password found in logs"
 
 step "Backup is encrypted, and restores with the private key"
-bash "$ALNOOR_HOME/current/deploy/server/backup.sh" daily
+logged bash "$ALNOOR_HOME/current/deploy/server/backup.sh" daily
 backup="$(ls -1t "$ALNOOR_HOME"/backups/daily/*.dump.cms | head -1)"
 grep -qa "CI Teacher" "$backup" && fail "backup is not encrypted"
 openssl cms -decrypt -binary -inform DER -inkey "$WORK/backup-key.pem" -in "$backup" -out "$WORK/restore.dump"
@@ -89,7 +92,7 @@ compose exec -T postgres psql -U alnoor -d postgres -tAc "select 1 from pg_datab
 
 step "Second deploy ($TAG2): takes a pre-deploy backup and keeps the data"
 release "$TAG2"
-bash "$ALNOOR_HOME/releases/$TAG2/deploy/server/deploy.sh" "$TAG2"
+logged bash "$ALNOOR_HOME/releases/$TAG2/deploy/server/deploy.sh" "$TAG2"
 [ "$(ls "$ALNOOR_HOME"/backups/predeploy/*.dump.cms | wc -l)" = 1 ] || fail "no pre-deploy backup"
 [ "$(readlink "$ALNOOR_HOME/current")" = "$ALNOOR_HOME/releases/$TAG2" ] || fail "current link not switched"
 code=$(api -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
@@ -97,7 +100,7 @@ code=$(api -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
 [ "$code" = 200 ] || fail "login after second deploy returned $code"
 
 step "Manual rollback to $TAG1"
-bash "$ALNOOR_HOME/current/deploy/server/rollback.sh"
+logged bash "$ALNOOR_HOME/current/deploy/server/rollback.sh"
 [ "$(cat "$ALNOOR_HOME/state/current-tag")" = "$TAG1" ] || fail "rollback did not switch the tag"
 docker inspect alnoor-api-1 --format '{{.Config.Image}}' | grep -qx "alnoor-api:$TAG1" || fail "rollback image"
 
@@ -112,7 +115,7 @@ docker inspect alnoor-api-1 --format '{{.Config.Image}}' | grep -qx "alnoor-api:
 
 step "Disaster restore replaces the live database"
 compose exec -T postgres psql -U alnoor -d alnoor -c "update \"Users\" set \"FullName\" = 'Changed after backup'"
-bash "$ALNOOR_HOME/current/deploy/server/restore.sh" replace "$WORK/keep.dump"
+logged bash "$ALNOOR_HOME/current/deploy/server/restore.sh" replace "$WORK/keep.dump"
 name=$(compose exec -T postgres psql -U alnoor -d alnoor -tAc "select \"FullName\" from \"Users\" limit 1")
 [ "$name" = "CI Teacher" ] || fail "live database not restored (name: $name)"
 [ "$(api https://localhost/health)" = "Healthy" ] || fail "unhealthy after restore"
