@@ -7,6 +7,7 @@
 # at a hidden prompt. Existing values are kept: the database password in particular must never change after
 # the database was created with it.
 set -euo pipefail
+# shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
 api_host="" web_origin="" change_livekit=0

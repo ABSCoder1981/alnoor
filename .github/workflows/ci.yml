@@ -58,7 +58,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck --severity=warning deploy/server/*.sh deploy/test/*.sh
+      # Findings are also written as annotations, so they show on the commit and pull request.
+      - name: shellcheck
+        shell: bash
+        run: |
+          shellcheck --external-sources --severity=warning --format=gcc deploy/server/*.sh deploy/test/*.sh \
+            | sed -E 's/^([^:]+):([0-9]+):([0-9]+): [a-z]+: (.*)$/::error file=\1,line=\2,col=\3::\4/'
       - run: bash deploy/test/deploy-test.sh
 
   android:

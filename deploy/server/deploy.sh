@@ -5,6 +5,7 @@
 # Steps: build image -> back up database -> apply migrations -> start new API -> health check.
 # If the new API is not healthy, the previous version is started again automatically.
 set -euo pipefail
+# shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 require_env_file
 

@@ -4,6 +4,7 @@
 # The database is NOT rolled back: migrations are written to work with the previous version (PRD 22.3).
 # To undo data changes as well, restore the pre-deploy backup (docs/deployment.md, "Restore").
 set -euo pipefail
+# shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 require_env_file
 

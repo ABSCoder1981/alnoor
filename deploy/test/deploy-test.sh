@@ -4,7 +4,8 @@
 #   bash deploy/test/deploy-test.sh
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-export ALNOOR_HOME="$(mktemp -d)/alnoor"
+ALNOOR_HOME="$(mktemp -d)/alnoor"
+export ALNOOR_HOME
 WORK="$(mktemp -d)"
 step() { echo; echo "=== $*"; }
 fail() { echo "TEST FAILED: $*" >&2; exit 1; }
@@ -53,6 +54,7 @@ bash "$ALNOOR_HOME/releases/$TAG1/deploy/server/deploy.sh" "$TAG1"
 docker port alnoor-postgres-1 >/dev/null 2>&1 && [ -n "$(docker port alnoor-postgres-1)" ] && fail "PostgreSQL port is published"
 
 step "Admin command in the container: create the teacher, then log in through Caddy"
+# shellcheck source=../server/common.sh
 source "$ALNOOR_HOME/current/deploy/server/common.sh"
 PASSWORD="Test-password-$(openssl rand -hex 4)"
 compose run --rm --no-deps -T -e ALNOOR_ADMIN_PASSWORD="$PASSWORD" api seed-teacher --name "CI Teacher" --phone +919800000001

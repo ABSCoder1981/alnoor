@@ -7,6 +7,7 @@
 #   /opt/alnoor/backup-upload-url   write-only "pre-authenticated request" URL of an Oracle Object Storage bucket
 #   /opt/alnoor/backup-ping-url     URL opened after each successful nightly backup (e.g. healthchecks.io)
 set -euo pipefail
+# shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
 KIND="${1:-daily}"

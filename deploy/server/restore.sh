@@ -4,6 +4,7 @@
 #   restore.sh replace <file.dump>    REPLACES the live database (takes a safety backup first, stops the API meanwhile)
 # The file is deleted afterwards in both cases.
 set -euo pipefail
+# shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
 MODE="${1:?usage: restore.sh test|replace <file.dump>}"
