@@ -2,19 +2,27 @@
 # CI test of the production stack and the server scripts (deploy, backup, restore, rollback, automatic rollback).
 # Runs on a disposable Linux machine with Docker (GitHub Actions). Never run it on the real server.
 #   bash deploy/test/deploy-test.sh
-set -euo pipefail
+set -Eeuo pipefail # -E: the ERR trap below also fires inside functions
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 ALNOOR_HOME="$(mktemp -d)/alnoor"
 export ALNOOR_HOME
 WORK="$(mktemp -d)"
-step() { echo; echo "=== $*"; }
-fail() { echo "TEST FAILED: $*" >&2; exit 1; }
+CURRENT_STEP="start"
+step() { CURRENT_STEP="$*"; echo; echo "=== $*"; }
+# "::error::" lines become GitHub annotations, readable on the commit without opening the log.
+annotate() { [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=deploy test::$(printf '%s' "$*" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; }
+fail() { echo "TEST FAILED: $*" >&2; annotate "Step '$CURRENT_STEP': $*"; exit 1; }
+trap 'annotate "Step [$CURRENT_STEP]: command failed (line $LINENO): $BASH_COMMAND"' ERR
 
 cleanup() {
   status=$?
   if [ $status -ne 0 ]; then
     echo "--- container logs"; docker compose -p alnoor ls || true
-    for c in alnoor-api-1 alnoor-caddy-1 alnoor-postgres-1; do echo "--- $c"; docker logs --tail 40 "$c" 2>&1 || true; done
+    for c in alnoor-api-1 alnoor-caddy-1 alnoor-postgres-1; do
+      echo "--- $c"; docker logs --tail 40 "$c" 2>&1 || true
+      annotate "Last log lines of $c:
+$(docker logs --tail 15 "$c" 2>&1 | cut -c1-300 || true)"
+    done
   fi
   docker compose -p alnoor down -v --remove-orphans >/dev/null 2>&1 || true
   exit $status
