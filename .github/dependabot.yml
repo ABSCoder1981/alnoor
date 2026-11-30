@@ -36,3 +36,20 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # Production images: the API base images (backend/Dockerfile) and PostgreSQL/Caddy (deploy/compose.yml).
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: monthly
+    groups:
+      api-images:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: monthly
+    groups:
+      stack-images:
+        patterns: ["*"]

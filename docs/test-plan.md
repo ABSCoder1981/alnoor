@@ -71,5 +71,5 @@ LiveKit Cloud test project.
 | AC-08 | No joins by non-enrolled, removed or deactivated users | ✅ Automated (T19, T06, T20) |
 | AC-09 | Attendance matches a written register for 5 classes | Pilot |
 | AC-10 | No secrets in the repository; database not reachable from the internet; HTTPS everywhere | Secret scan passed 2026-11-29 (code and full git history). Port scan and HTTPS: Phase 7 |
-| AC-11 | Backup restore tested; usage alerts working | Usage alerts ✅ automated. Backups: Phase 7 |
+| AC-11 | Backup restore tested; usage alerts working | Usage alerts ✅ automated. Backup, encrypted restore and rollback ✅ automated in CI (`deploy/test/deploy-test.sh`); restore test on the real server after setup, then monthly (docs/deployment.md §8) |
 | AC-12 | Teacher runs 5 real classes from Android and agrees to switch | Pilot |

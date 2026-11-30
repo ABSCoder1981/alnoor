@@ -1,0 +1,44 @@
+# HTTPS in front of the API (PRD section 22.2). Caddy gets and renews the Let's Encrypt certificate itself.
+# API_HOST is the public name: a domain such as api.example.com, or the server's public IP address when there is
+# no domain. TLS_KIND (set by configure.sh) picks how the certificate is obtained:
+#   domain  normal Let's Encrypt certificate (90 days)
+#   ip      Let's Encrypt certificate for an IP address; only the "shortlived" profile (about 6 days) issues
+#           these. Caddy renews it automatically well before it expires.
+{
+	# No admin endpoint: nothing on this server needs to reconfigure Caddy at run time.
+	admin off
+}
+
+(tls-domain) {
+}
+
+(tls-ip) {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+}
+
+{$API_HOST} {
+	import tls-{$TLS_KIND:domain}
+	encode zstd gzip
+
+	# Login, class and webhook bodies are small; refuse anything large before it reaches the API.
+	request_body {
+		max_size 1MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Caddy replaces any X-Forwarded-For sent by the client, so the API sees the real address.
+	reverse_proxy api:8080
+
+	log {
+		output stdout
+		format json
+	}
+}

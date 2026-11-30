@@ -4,7 +4,7 @@ Live online Quran classes for one teacher and small groups of students: an Andro
 
 - Requirements: [docs/PRD.md](docs/PRD.md) (approved v1.0) is the source of truth.
 - Engineering rules for contributors and AI assistants: [CLAUDE.md](CLAUDE.md).
-- Status: **Phase 6 – security and testing**: security review done, device test plan in [docs/test-plan.md](docs/test-plan.md); device tests and recitation tests round 2 are to be run with real phones. Built so far: accounts, classes, live classroom with moderation, attendance from LiveKit webhooks, automatic class end, automatic reconnection, audio-only on a weak connection, pause for phone calls, usage alerts (PRD section 26). Decisions: [docs/adr/](docs/adr/), audio tests: [docs/audio-decisions.md](docs/audio-decisions.md).
+- Status: **Phase 7 – pilot deployment (preparing)**: production stack, deploy/backup/restore scripts and release signing are ready ([docs/deployment.md](docs/deployment.md)); the Oracle server is waiting for free capacity. Phase 6 device tests and recitation tests round 2 ([docs/test-plan.md](docs/test-plan.md)) are still to be run with real phones. Built so far: accounts, classes, live classroom with moderation, attendance from LiveKit webhooks, automatic class end, automatic reconnection, audio-only on a weak connection, pause for phone calls, usage alerts (PRD section 26). Decisions: [docs/adr/](docs/adr/), audio tests: [docs/audio-decisions.md](docs/audio-decisions.md).
 
 ## Repository layout
 
@@ -86,7 +86,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all three on ever
 ## Configuration and secrets
 
 - Configuration keys follow PRD section 22.3; see [.env.example](.env.example). In environment variables, `__` separates sections (`ConnectionStrings__Default`).
-- Development secrets: `dotnet user-secrets`. Server secrets: a `.env` file readable only by the deploy user. Never in Git, never in the web or Android code.
+- Development secrets: `dotnet user-secrets`. Server secrets: `/opt/alnoor/.env` on the server, readable only by the deploy user ([docs/deployment.md](docs/deployment.md)). Never in Git, never in the web or Android code.
 - Authentication (PRD 17): 15-minute access tokens (memory only); 30-day rotating refresh tokens, stored hashed on the server, in an HttpOnly SameSite=Strict cookie on the web and encrypted with an Android Keystore key on Android.
 - CORS: only the origins listed in `Cors:AllowedOrigins` (Development: `http://localhost:5173`).
 - LiveKit webhooks (PRD 14.6): LiveKit must send webhooks to `https://<api>/api/webhooks/livekit`, signed with the same API key as `LiveKit:ApiKey`. The local dev server is set up for this by `scripts/livekit-dev.ps1`; for LiveKit Cloud it is set in the project settings (Phase 7). Without webhooks, attendance only records students who are still in the room when the class ends.

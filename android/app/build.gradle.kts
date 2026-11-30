@@ -4,6 +4,16 @@
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Release settings (PRD section 22.3) come from environment variables set by scripts/build-release-apk.ps1, never
+// from files in Git. Without them the release build is still made (CI), but unsigned and with no server address.
+fun releaseSetting(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+
+val releaseKeystore = releaseSetting("ALNOOR_KEYSTORE_FILE")
+val releaseApiBaseUrl = releaseSetting("ALNOOR_API_BASE_URL") ?: ""
+require(releaseApiBaseUrl.isEmpty() || releaseApiBaseUrl.startsWith("https://")) {
+    "ALNOOR_API_BASE_URL must start with https:// (release builds allow HTTPS only)."
+}
+
 android {
     namespace = "com.alnoor.app"
     // Current AndroidX/Compose releases require compiling against API 37.2.
@@ -18,8 +28,20 @@ android {
         applicationId = "com.alnoor.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Each release needs a higher versionCode, or phones refuse to install it over the old one.
+        versionCode = releaseSetting("ALNOOR_VERSION_CODE")?.toInt() ?: 1
+        versionName = releaseSetting("ALNOOR_VERSION_NAME") ?: "0.1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = releaseSetting("ALNOOR_KEYSTORE_PASSWORD")
+                keyAlias = releaseSetting("ALNOOR_KEY_ALIAS") ?: "alnoor"
+                keyPassword = releaseSetting("ALNOOR_KEY_PASSWORD") ?: releaseSetting("ALNOOR_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -32,11 +54,12 @@ android {
         release {
             // The Phase 2 test client is not available in release builds.
             buildConfigField("String", "DEFAULT_DEV_API_BASE_URL", "\"\"")
-            // Set to https://api.<domain> in Phase 7 (PRD 22). Empty = not configured.
-            buildConfigField("String", "API_BASE_URL", "\"\"")
+            // The production API (https://...), from ALNOOR_API_BASE_URL. Empty = not configured.
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Release signing uses a private keystore kept outside Git (configured in Phase 7).
+            // Private keystore kept outside Git (scripts/new-release-keystore.ps1).
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 

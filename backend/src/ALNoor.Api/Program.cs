@@ -138,6 +138,7 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+builder.Services.AddReverseProxySupport();
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>().Configure<IConfiguration>((options, configuration) =>
 {
@@ -156,6 +157,9 @@ if (AdminCommands.IsCommand(args))
 {
     return await AdminCommands.RunAsync(app.Services, args, Console.Out, AdminCommands.ReadPasswordFromEnvironmentOrConsole);
 }
+
+// First, so rate limits, audit logs and HTTPS detection see the real client address behind Caddy.
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

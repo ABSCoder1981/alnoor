@@ -1,0 +1,93 @@
+# ALNoor production stack (PRD section 22.2): Caddy (HTTPS) -> API -> PostgreSQL, on one small server.
+# Run only through deploy/server/*.sh, which pass the secrets file and the image tag:
+#   docker compose -p alnoor --env-file /opt/alnoor/.env -f deploy/compose.yml up -d
+# Secrets live in /opt/alnoor/.env on the server (chmod 600, never in Git); see deploy/env.example.
+name: alnoor
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: alnoor
+      POSTGRES_USER: alnoor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in /opt/alnoor/.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    # Only on the internal network: no published port, no internet access (PRD 22.3 firewall).
+    networks: [db]
+    shm_size: 128m
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alnoor -d alnoor"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    <<: *hardening
+    image: alnoor-api:${ALNOOR_TAG:?ALNOOR_TAG is set by deploy.sh}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=postgres;Database=alnoor;Username=alnoor;Password=${POSTGRES_PASSWORD}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY}
+      LiveKit__Url: ${LIVEKIT_URL:?Set LIVEKIT_URL}
+      LiveKit__ApiKey: ${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}
+      LiveKit__ApiSecret: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}
+      Cors__AllowedOrigins__0: ${WEB_ORIGIN:?Set WEB_ORIGIN}
+      # Trust X-Forwarded-For only from Caddy's network (see the "web" network below).
+      ReverseProxy__KnownNetworks__0: 172.30.0.0/24
+    # "web" for Caddy and outgoing calls to LiveKit Cloud, "db" for PostgreSQL.
+    networks: [web, db]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    mem_limit: 1g
+
+  caddy:
+    <<: *hardening
+    image: caddy:2.10-alpine
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_HOST: ${API_HOST:?Set API_HOST}
+      TLS_KIND: ${TLS_KIND:-domain}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  db:
+    internal: true
+
+volumes:
+  postgres-data:
+  caddy-data: # HTTPS certificates; keep across deploys to stay within Let's Encrypt limits.
+  caddy-config:

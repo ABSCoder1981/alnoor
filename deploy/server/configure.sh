@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Creates or updates /opt/alnoor/.env (the production secrets). Run on the server, in an interactive SSH session:
+#   bash configure.sh --api-host 203.0.113.10 --web-origin https://alnoor.pages.dev     # no domain: the IP address
+#   bash configure.sh --api-host api.example.com --web-origin https://app.example.com
+#   bash configure.sh --change-livekit          # new LiveKit key/secret (e.g. after rotating them)
+# The database password and token signing key are generated here and never shown. The LiveKit secret is typed
+# at a hidden prompt. Existing values are kept: the database password in particular must never change after
+# the database was created with it.
+set -euo pipefail
+source "$(dirname "$0")/common.sh"
+
+api_host="" web_origin="" change_livekit=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --api-host) api_host="$2"; shift 2 ;;
+    --web-origin) web_origin="$2"; shift 2 ;;
+    --change-livekit) change_livekit=1; shift ;;
+    *) die "Unknown option $1" ;;
+  esac
+done
+
+# Current values (if any). Values are plain KEY=value lines written by this script; never 'source' the file.
+get() { [ -f "$ENV_FILE" ] && sed -n "s/^$1=//p" "$ENV_FILE" | head -1 || true; }
+API_HOST="${api_host:-$(get API_HOST)}"
+WEB_ORIGIN="${web_origin:-$(get WEB_ORIGIN)}"
+LIVEKIT_URL="$(get LIVEKIT_URL)"; LIVEKIT_URL="${LIVEKIT_URL:-wss://aln-u8u6x2ms.livekit.cloud}"
+LIVEKIT_API_KEY="$(get LIVEKIT_API_KEY)"
+LIVEKIT_API_SECRET="$(get LIVEKIT_API_SECRET)"
+POSTGRES_PASSWORD="$(get POSTGRES_PASSWORD)"
+JWT_SIGNING_KEY="$(get JWT_SIGNING_KEY)"
+
+[ -n "$API_HOST" ] || read -r -p "API host (a domain such as api.example.com, or the server IP address): " API_HOST
+[ -n "$WEB_ORIGIN" ] || read -r -p "Web app address (e.g. https://alnoor.pages.dev): " WEB_ORIGIN
+# An IP address gets a short-lived Let's Encrypt certificate (see deploy/Caddyfile).
+if [[ "$API_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then TLS_KIND=ip; else TLS_KIND=domain; fi
+case "$WEB_ORIGIN" in https://*) ;; *) die "The web app address must start with https://" ;; esac
+case "$LIVEKIT_URL" in wss://*) ;; *) die "LIVEKIT_URL must start with wss://" ;; esac
+
+if [ -z "$LIVEKIT_API_KEY" ] || [ -z "$LIVEKIT_API_SECRET" ] || [ "$change_livekit" = 1 ]; then
+  echo "LiveKit Cloud > your project > Settings > API keys."
+  read -r -p "LiveKit API key: " LIVEKIT_API_KEY
+  read -r -s -p "LiveKit API secret (hidden): " LIVEKIT_API_SECRET; echo
+  [ ${#LIVEKIT_API_SECRET} -ge 32 ] || die "That secret looks too short; nothing was changed."
+fi
+
+# Hex / base64 only, so the values are safe inside the connection string and the .env file.
+[ -n "$POSTGRES_PASSWORD" ] || POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+[ -n "$JWT_SIGNING_KEY" ] || JWT_SIGNING_KEY="$(openssl rand -base64 48 | tr -d '\n')"
+
+umask 077
+tmp="$(mktemp "$ALNOOR_HOME/.env.XXXXXX")"
+cat > "$tmp" <<EOF
+# ALNoor production settings. Written by configure.sh on $(date -u +%F). Keep private: chmod 600.
+API_HOST=$API_HOST
+TLS_KIND=$TLS_KIND
+WEB_ORIGIN=$WEB_ORIGIN
+LIVEKIT_URL=$LIVEKIT_URL
+LIVEKIT_API_KEY=$LIVEKIT_API_KEY
+LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+JWT_SIGNING_KEY=$JWT_SIGNING_KEY
+EOF
+chmod 600 "$tmp"
+mv "$tmp" "$ENV_FILE"
+log "Saved $ENV_FILE (API_HOST=$API_HOST, WEB_ORIGIN=$WEB_ORIGIN). Secrets are not shown."
+[ -z "$(current_tag)" ] || log "Run 'bash $ALNOOR_HOME/current/deploy/server/deploy.sh --restart' to apply the change."

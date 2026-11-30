@@ -48,6 +48,19 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  # Production stack (deploy/): builds the API image and runs the real server scripts end to end, including
+  # backup, restore and rollback. Also on ARM, because the Oracle server is arm64.
+  deploy-stack:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck --severity=warning deploy/server/*.sh deploy/test/*.sh
+      - run: bash deploy/test/deploy-test.sh
+
   android:
     runs-on: ubuntu-latest
     defaults:
