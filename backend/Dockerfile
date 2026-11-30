@@ -6,7 +6,8 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 # global.json is left out on purpose: it pins the developer SDK band (10.0.4xx); the image ships its own 10.0 SDK.
-COPY Directory.Build.props Directory.Packages.props dotnet-tools.json ./
+# .editorconfig marks EF Core migrations as generated code (no analyzer errors), exactly as in local and CI builds.
+COPY .editorconfig Directory.Build.props Directory.Packages.props dotnet-tools.json ./
 COPY src/ALNoor.Api/ALNoor.Api.csproj src/ALNoor.Api/
 RUN dotnet restore src/ALNoor.Api/ALNoor.Api.csproj && dotnet tool restore
 COPY src/ src/
