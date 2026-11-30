@@ -37,3 +37,6 @@ Thumbs.db
 
 # Locally downloaded dev tools (livekit-server etc.)
 .tools/
+
+# Cloudflare wrangler cache (web deploys)
+.wrangler/
