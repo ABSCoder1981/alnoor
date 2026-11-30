@@ -13,7 +13,10 @@ RUN dotnet restore src/ALNoor.Api/ALNoor.Api.csproj && dotnet tool restore
 COPY src/ src/
 RUN dotnet publish src/ALNoor.Api --configuration Release --no-restore --output /out /p:UseAppHost=false
 # EF Core migration bundle (PRD 22.3): applies pending migrations, run as a separate step before the new API starts.
-RUN dotnet ef migrations bundle --project src/ALNoor.Api --configuration Release --output /out/efbundle --force
+# Making the bundle needs *a* connection string to create the DbContext, but it never connects. The placeholder is
+# not stored in the bundle: when it runs, it reads ConnectionStrings__Default from the container environment.
+RUN ConnectionStrings__Default="Host=placeholder-not-used" \
+    dotnet ef migrations bundle --project src/ALNoor.Api --configuration Release --output /out/efbundle --force
 
 # "chiseled-extra": no shell or package manager, runs as a non-root user, and includes the time-zone data
 # (class schedules use IANA zones such as Asia/Kolkata) and ICU.
