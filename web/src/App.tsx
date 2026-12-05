@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
-import { Link, Navigate, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth/useAuth'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { SessionAttendancePage, StudentAttendancePage } from './pages/AttendancePages'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { ClassDetailPage, ClassListPage, NewClassPage } from './pages/ClassPages'
@@ -16,6 +17,7 @@ const LiveKitPoc = import.meta.env.DEV ? lazy(() => import('./poc/LiveKitPoc')) 
 
 function App() {
   const { state, logout } = useAuth()
+  const location = useLocation()
 
   if (state.status === 'loading') {
     return (
@@ -52,35 +54,37 @@ function App() {
       {user.mustChangePassword ? (
         <ChangePasswordPage forced />
       ) : (
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/classes" element={<ClassListPage />} />
-          <Route path="/classes/new" element={<NewClassPage />} />
-          <Route path="/classes/:classId" element={<ClassDetailPage />} />
-          <Route path="/students" element={<StudentsPage />} />
-          <Route path="/students/:studentId/attendance" element={<StudentAttendancePage />} />
-          <Route path="/sessions/:sessionId/attendance" element={<SessionAttendancePage />} />
-          <Route
-            path="/classroom/:sessionId"
-            element={
-              <Suspense fallback={<p aria-live="polite">Loading classroom…</p>}>
-                <ClassroomPage />
-              </Suspense>
-            }
-          />
-          <Route path="/account/password" element={<ChangePasswordPage forced={false} />} />
-          {LiveKitPoc && (
+        <ErrorBoundary resetKey={location.pathname}>
+          <Routes>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/classes" element={<ClassListPage />} />
+            <Route path="/classes/new" element={<NewClassPage />} />
+            <Route path="/classes/:classId" element={<ClassDetailPage />} />
+            <Route path="/students" element={<StudentsPage />} />
+            <Route path="/students/:studentId/attendance" element={<StudentAttendancePage />} />
+            <Route path="/sessions/:sessionId/attendance" element={<SessionAttendancePage />} />
             <Route
-              path="/dev/livekit"
+              path="/classroom/:sessionId"
               element={
-                <Suspense fallback={<p>Loading test room…</p>}>
-                  <LiveKitPoc />
+                <Suspense fallback={<p aria-live="polite">Loading classroom…</p>}>
+                  <ClassroomPage />
                 </Suspense>
               }
             />
-          )}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="/account/password" element={<ChangePasswordPage forced={false} />} />
+            {LiveKitPoc && (
+              <Route
+                path="/dev/livekit"
+                element={
+                  <Suspense fallback={<p>Loading test room…</p>}>
+                    <LiveKitPoc />
+                  </Suspense>
+                }
+              />
+            )}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ErrorBoundary>
       )}
     </main>
   )

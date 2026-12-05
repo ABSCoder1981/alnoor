@@ -41,7 +41,11 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
   const reconnecting = state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting
 
   // Remember the mic state so an app-level rejoin can restore it (PRD 20.3 rule 4).
-  useEffect(() => onMicChange?.(isMicrophoneEnabled), [isMicrophoneEnabled, onMicChange])
+  // Braces matter: an effect may only return a cleanup function. Returning onMicChange's value (a boolean) made React
+  // call it as a cleanup and crash the whole page as soon as the class connected.
+  useEffect(() => {
+    onMicChange?.(isMicrophoneEnabled)
+  }, [isMicrophoneEnabled, onMicChange])
 
   // Weak connection (PRD 18.3): audio only after 10 s of Poor; camera off after 20 s.
   const poorSince = useRef<number | null>(null)
