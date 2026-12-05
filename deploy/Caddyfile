@@ -11,6 +11,9 @@
 {
 	# No admin endpoint: nothing on this server needs to reconfigure Caddy at run time.
 	admin off
+	# Clients do not send a server name (SNI) when they connect to an IP address (Android, Windows, browsers).
+	# Without this, Caddy (behind Docker's NAT it cannot match the public IP) aborts the TLS handshake.
+	default_sni {$API_HOST}
 	servers {
 		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
 	}
@@ -21,6 +24,9 @@
 
 (tls-ip) {
 	tls {
+		# RSA: Let's Encrypt then chains to ISRG Root X1 (trusted since Android 7.1). The default ECDSA key chains
+		# to ISRG Root X2, which older Android versions do not trust.
+		key_type rsa2048
 		issuer acme {
 			profile shortlived
 		}
