@@ -451,7 +451,7 @@ MVVM + unidirectional data flow: `Compose Screen → ViewModel (StateFlow) → R
 
 ### 12.4 Teacher web app architecture
 
-Vite + React + TypeScript; React Router; TanStack Query for API data; `@livekit/components-react` for the classroom. Access token kept in memory; refresh token in an `HttpOnly; Secure; SameSite=Strict` cookie set by the API.
+Vite + React + TypeScript; React Router; TanStack Query for API data; `@livekit/components-react` for the classroom. Access token kept in memory; refresh token in an `HttpOnly; Secure; SameSite=None; Partitioned` cookie set by the API (see the 2026-12-05 change in 17.1).
 
 ## 13. Technology Stack
 
@@ -938,8 +938,10 @@ Content type `application/webhook+json`. Read raw body; verify `Authorization` J
 | Token | Format | Lifetime | Stored where |
 |---|---|---|---|
 | Access token | JWT, HS256 (secret ≥ 256 bits) or RS256; claims `sub` (user id), `tid` (tenant), `role`, `jti`, `exp` | 15 min | Android: memory; Web: memory |
-| Refresh token | Random 32 bytes, base64url | 30 days, sliding via rotation | Android: DataStore encrypted with Keystore key; Web: HttpOnly Secure SameSite=Strict cookie on `api.` domain; Server: SHA-256 hash |
+| Refresh token | Random 32 bytes, base64url | 30 days, sliding via rotation | Android: DataStore encrypted with Keystore key; Web: HttpOnly Secure SameSite=None Partitioned cookie (was SameSite=Strict on an `api.` domain; see note below); Server: SHA-256 hash |
 | LiveKit token | JWT signed with LiveKit secret | 60 s | Not stored |
+
+> **Change 2026-12-05 (owner decision):** there is no domain yet, so the web app (Cloudflare Pages, `*.pages.dev`) and the API (server IP) are different sites and a SameSite=Strict cookie is never sent: web sessions could not be renewed after 15 minutes. The refresh cookie is now `SameSite=None; Partitioned; Secure; HttpOnly`. CSRF stays closed because every endpoint that reads it accepts only a JSON body (a cross-site form cannot send one; tested) and CORS admits only the web origin. Safari may still block it. With a domain (web and API on the same site), return to SameSite=Strict.
 
 The `role` claim in the access token is only a hint for the UI. Every protected API re-checks the user's role, `IsActive` and ownership from the database (a cached lookup of ≤ 30 s is acceptable).
 

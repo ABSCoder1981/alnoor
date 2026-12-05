@@ -189,7 +189,7 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
     }
 
     [Fact]
-    public async Task Web_login_uses_an_httponly_strict_cookie_and_refresh_reads_it()
+    public async Task Web_login_uses_an_httponly_cross_site_partitioned_cookie_and_refresh_reads_it()
     {
         var phone = await fx.CreateTeacherAsync();
         // Secure cookies are only sent over HTTPS, as in a real browser.
@@ -202,7 +202,9 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
         var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"));
         Assert.StartsWith("alnoor_rt=", cookie, StringComparison.Ordinal);
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
+        // Web app and API are on different sites (pages.dev + server IP): the cookie must travel cross-site (PRD 17.1).
+        Assert.Contains("samesite=none", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("partitioned", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("path=/api/auth", cookie, StringComparison.OrdinalIgnoreCase);
 
@@ -210,6 +212,29 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
         using var refresh = await client.PostAsJsonAsync("/api/auth/refresh", new { clientType = "web" }, Ct);
         Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
         Assert.False(string.IsNullOrEmpty((await BodyAsync(refresh)).GetProperty("accessToken").GetString()));
+    }
+
+    [Fact]
+    public async Task Refresh_cookie_cannot_be_used_by_a_cross_site_form_post()
+    {
+        // CSRF guard for the SameSite=None cookie: an HTML form cannot send JSON, so the endpoint must refuse other bodies.
+        var phone = await fx.CreateTeacherAsync();
+        using var client = fx.Api.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new { phoneNumber = phone, password = DatabaseApiFixture.DefaultPassword, clientType = "web" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        foreach (var form in new HttpContent[]
+        {
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["clientType"] = "web" }),
+            new StringContent("""{"clientType":"web"}""",System.Text.Encoding.UTF8, "text/plain"),
+        })
+        {
+            using (form)
+            {
+                using var refresh = await client.PostAsync("/api/auth/refresh", form, Ct);
+                Assert.Equal(HttpStatusCode.UnsupportedMediaType, refresh.StatusCode);
+            }
+        }
     }
 
     [Fact]

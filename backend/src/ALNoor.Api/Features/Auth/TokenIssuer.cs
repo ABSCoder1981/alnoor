@@ -31,15 +31,9 @@ public sealed class TokenIssuer(AlNoorDbContext db, AccessTokenService accessTok
         var access = accessTokens.Create(user);
         if (client == ClientType.Web)
         {
-            response.Cookies.Append(RefreshCookieName, raw, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true, // Browsers accept Secure cookies on http://localhost during development.
-                SameSite = SameSiteMode.Strict,
-                Path = RefreshCookiePath,
-                Expires = stored.ExpiresAt,
-                IsEssential = true,
-            });
+            var options = RefreshCookieOptions();
+            options.Expires = stored.ExpiresAt;
+            response.Cookies.Append(RefreshCookieName, raw, options);
         }
 
         return new AuthResponse(
@@ -53,8 +47,27 @@ public sealed class TokenIssuer(AlNoorDbContext db, AccessTokenService accessTok
     public static string? ReadRawToken(HttpRequest request, string? fromBody) =>
         !string.IsNullOrWhiteSpace(fromBody) ? fromBody : request.Cookies[RefreshCookieName];
 
-    public static void ClearCookie(HttpResponse response) =>
-        response.Cookies.Delete(RefreshCookieName, new CookieOptions { Path = RefreshCookiePath, Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict });
+    public static void ClearCookie(HttpResponse response) => response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
+
+    /// <summary>
+    /// The web app and the API are on different sites until there is a domain (Cloudflare Pages + the server's IP,
+    /// PRD 17.1 change 2026-12-05), so the cookie must be sent cross-site: SameSite=None. Partitioned (CHIPS) keeps it
+    /// tied to the web app's site, so it still works where third-party cookies are blocked. CSRF stays closed: every
+    /// endpoint that reads it takes a JSON body (a cross-site form cannot send one) and CORS admits only our web origin.
+    /// </summary>
+    private static CookieOptions RefreshCookieOptions()
+    {
+        var options = new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true, // Required with SameSite=None. Browsers accept Secure cookies on http://localhost in development.
+            SameSite = SameSiteMode.None,
+            Path = RefreshCookiePath,
+            IsEssential = true,
+        };
+        options.Extensions.Add("Partitioned");
+        return options;
+    }
 
     /// <summary>Revokes every active refresh token of a user, optionally keeping one (e.g. the caller's own after a password change).</summary>
     public async Task RevokeAllAsync(Guid userId, Guid? exceptTokenId, CancellationToken ct)
