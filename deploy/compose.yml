@@ -19,7 +19,7 @@ x-hardening: &hardening
 services:
   postgres:
     <<: *hardening
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_DB: alnoor
       POSTGRES_USER: alnoor
@@ -62,7 +62,7 @@ services:
 
   caddy:
     <<: *hardening
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     depends_on: [api]
     # Cloud server: 80/443 on all addresses. Home server behind a tunnel: 127.0.0.1 only (set by configure.sh).
     ports:
