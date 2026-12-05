@@ -63,7 +63,8 @@ logged bash "$ALNOOR_HOME/releases/$TAG1/deploy/server/deploy.sh" "$TAG1"
 [ "$(cat "$ALNOOR_HOME/state/current-tag")" = "$TAG1" ] || fail "current tag not recorded"
 [ "$(api https://localhost/health)" = "Healthy" ] || fail "health through Caddy (HTTPS)"
 # Phones and browsers send no server name (SNI) to an IP address; the handshake must still work.
-[ "$(curl -sk https://127.0.0.1/health)" = "Healthy" ] || fail "HTTPS without SNI (client connecting to an IP address)"
+# (curl sends no SNI for an IP in the URL; the Host header still names the site, as API_HOST does in production.)
+[ "$(curl -sk -H 'Host: localhost' https://127.0.0.1/health)" = "Healthy" ] || fail "HTTPS without SNI (client connecting to an IP address)"
 docker port alnoor-postgres-1 >/dev/null 2>&1 && [ -n "$(docker port alnoor-postgres-1)" ] && fail "PostgreSQL port is published"
 
 step "Admin command in the container: create the teacher, then log in through Caddy"
