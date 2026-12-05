@@ -6,6 +6,7 @@
 #           these. Caddy renews it automatically well before it expires.
 #   tunnel  home server behind Tailscale Funnel: Tailscale provides HTTPS and forwards to Caddy, which listens on
 #           plain HTTP and is published on 127.0.0.1 only (see compose.yml and docs/deployment.md section 12).
+#   local   Caddy's own test certificate; only for the CI deploy test (deploy/test/deploy-test.sh), never a server.
 # SITE_ADDRESS is API_HOST for domain/ip, and "http://" (any host, plain HTTP) for tunnel. TRUSTED_PROXIES is the
 # address the tunnel connects from; its X-Forwarded-For header is then used as the client address.
 {
@@ -13,6 +14,7 @@
 	admin off
 	# Clients do not send a server name (SNI) when they connect to an IP address (Android, Windows, browsers).
 	# Without this, Caddy (behind Docker's NAT it cannot match the public IP) aborts the TLS handshake.
+	# Caddy applies it only to sites with a tls block, as tls-ip and tls-local have (domain clients always send SNI).
 	default_sni {$API_HOST}
 	servers {
 		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
@@ -34,6 +36,10 @@
 }
 
 (tls-tunnel) {
+}
+
+(tls-local) {
+	tls internal
 }
 
 {$SITE_ADDRESS} {

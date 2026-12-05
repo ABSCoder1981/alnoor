@@ -44,6 +44,7 @@ openssl req -x509 -newkey rsa:2048 -noenc -keyout "$WORK/backup-key.pem" -out "$
   -days 1 -subj /CN=alnoor-backup-test 2>/dev/null
 cat > "$ALNOOR_HOME/.env" <<EOF
 API_HOST=localhost
+TLS_KIND=local
 WEB_ORIGIN=https://app.test.example
 LIVEKIT_URL=wss://livekit.test.example
 LIVEKIT_API_KEY=test-key
