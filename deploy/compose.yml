@@ -64,12 +64,15 @@ services:
     <<: *hardening
     image: caddy:2.10-alpine
     depends_on: [api]
+    # Cloud server: 80/443 on all addresses. Home server behind a tunnel: 127.0.0.1 only (set by configure.sh).
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_PUBLISH:-80}:80"
+      - "${HTTPS_PUBLISH:-443}:443"
     environment:
       API_HOST: ${API_HOST:?Set API_HOST}
+      SITE_ADDRESS: ${SITE_ADDRESS:-${API_HOST}}
       TLS_KIND: ${TLS_KIND:-domain}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

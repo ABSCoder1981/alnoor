@@ -1,18 +1,31 @@
 #!/usr/bin/env bash
-# One-time server preparation (Ubuntu 24.04 on Oracle Cloud). Safe to run again.
-#   sudo bash setup.sh
-# Installs Docker, opens ports 80/443 in the server firewall, hardens SSH, adds swap, log rotation,
-# automatic security updates and the nightly backup job. It does not touch the database or any secrets.
+# One-time server preparation. Safe to run again.
+#   sudo bash setup.sh           Ubuntu 24.04 on Oracle Cloud: opens ports 80/443 in the server firewall
+#   sudo bash setup.sh --home    Home server behind Tailscale Funnel (docs/deployment.md section 12): opens no ports
+# Installs Docker, hardens SSH (if installed), adds swap, log rotation, automatic security updates and the nightly
+# backup job. It does not touch the database or any secrets.
 set -euo pipefail
 [ "$(id -u)" = "0" ] || { echo "Run with sudo."; exit 1; }
 DEPLOY_USER="${SUDO_USER:-ubuntu}"
+HOME_SERVER=0
+[ "${1:-}" = "--home" ] && HOME_SERVER=1
 export DEBIAN_FRONTEND=noninteractive
 
 echo "== Packages"
 apt-get update -q
 apt-get upgrade -y -q
-apt-get install -y -q ca-certificates curl openssl unattended-upgrades iptables-persistent
+apt-get install -y -q ca-certificates curl openssl unattended-upgrades
 
+if [ "$HOME_SERVER" = 1 ]; then
+  echo "== Firewall: nothing comes in from the network (Tailscale Funnel reaches the API from inside this PC)"
+  apt-get install -y -q ufw
+  ufw default deny incoming
+  ufw default allow outgoing
+  # SSH only through Tailscale (the tailnet), never from the home network or the internet.
+  ufw allow in on tailscale0 to any port 22 proto tcp
+  ufw --force enable
+else
+apt-get install -y -q iptables-persistent
 echo "== Firewall: allow HTTP and HTTPS"
 # Oracle's Ubuntu image rejects everything except SSH in iptables, in addition to the cloud security list.
 # The rules are added to the saved file (not saved from the live tables, which would also capture Docker's rules).
@@ -30,6 +43,7 @@ for port in 80 443; do
       -p tcp -m state --state NEW -m tcp --dport "$port" -j ACCEPT
   fi
 done
+fi
 
 echo "== Docker"
 apt-get install -y -q docker.io docker-compose-v2
@@ -45,13 +59,17 @@ systemctl enable docker
 systemctl restart docker
 usermod -aG docker "$DEPLOY_USER"
 
-echo "== SSH: keys only, no root login"
-cat > /etc/ssh/sshd_config.d/60-alnoor.conf <<'CONF'
+if [ -d /etc/ssh/sshd_config.d ] && command -v sshd > /dev/null; then
+  echo "== SSH: keys only, no root login"
+  cat > /etc/ssh/sshd_config.d/60-alnoor.conf <<'CONF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
 CONF
-sshd -t && systemctl reload ssh
+  sshd -t && systemctl reload ssh
+else
+  echo "== SSH server not installed: nothing to harden"
+fi
 
 echo "== Swap (2 GB): building the API image needs more memory than running it"
 if ! swapon --show | grep -q /swapfile; then

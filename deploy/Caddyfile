@@ -4,9 +4,16 @@
 #   domain  normal Let's Encrypt certificate (90 days)
 #   ip      Let's Encrypt certificate for an IP address; only the "shortlived" profile (about 6 days) issues
 #           these. Caddy renews it automatically well before it expires.
+#   tunnel  home server behind Tailscale Funnel: Tailscale provides HTTPS and forwards to Caddy, which listens on
+#           plain HTTP and is published on 127.0.0.1 only (see compose.yml and docs/deployment.md section 12).
+# SITE_ADDRESS is API_HOST for domain/ip, and "http://" (any host, plain HTTP) for tunnel. TRUSTED_PROXIES is the
+# address the tunnel connects from; its X-Forwarded-For header is then used as the client address.
 {
 	# No admin endpoint: nothing on this server needs to reconfigure Caddy at run time.
 	admin off
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
 }
 
 (tls-domain) {
@@ -20,7 +27,10 @@
 	}
 }
 
-{$API_HOST} {
+(tls-tunnel) {
+}
+
+{$SITE_ADDRESS} {
 	import tls-{$TLS_KIND:domain}
 	encode zstd gzip
 
@@ -34,8 +44,11 @@
 		-Server
 	}
 
-	# Caddy replaces any X-Forwarded-For sent by the client, so the API sees the real address.
-	reverse_proxy api:8080
+	# One client address for the API: the real one when the request came through a trusted tunnel, otherwise the
+	# connecting address. Any X-Forwarded-For sent by the client itself is replaced.
+	reverse_proxy api:8080 {
+		header_up X-Forwarded-For {client_ip}
+	}
 
 	log {
 		output stdout

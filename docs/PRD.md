@@ -1134,6 +1134,8 @@ stateDiagram-v2
 
 Note: free allowances are shared across free LiveKit projects, so heavy testing reduces minutes left for classes. Prefer the local `livekit-server --dev` for most development work.
 
+**Change 2026-12-05 (owner decision):** production runs on Oracle Cloud Always Free `VM.Standard.E2.1.Micro` (x86_64, 1 GB RAM + swap, Ubuntu 24.04) in Hyderabad, because the planned arm64 A1 server never had capacity. **Fallback:** the owner's spare desktop at home (Ubuntu in VirtualBox) reachable through **Tailscale Funnel** (free HTTPS `*.ts.net` address, no domain, no router ports opened; Caddy then listens only on `127.0.0.1:8080`). LiveKit Cloud and Cloudflare Pages are unchanged in both. Details: `docs/deployment.md` sections 1 and 12.
+
 ### 22.2 Production layout
 
 ```mermaid

@@ -127,6 +127,24 @@ name=$(compose exec -T postgres psql -U alnoor -d alnoor -tAc "select \"FullName
 [ "$name" = "CI Teacher" ] || fail "live database not restored (name: $name)"
 [ "$(api https://localhost/health)" = "Healthy" ] || fail "unhealthy after restore"
 
+step "Home server mode (Tailscale Funnel): plain HTTP on 127.0.0.1:8080 only, real client address passed on"
+sed -i '/^\(TLS_KIND\|SITE_ADDRESS\|TRUSTED_PROXIES\|HTTP_PUBLISH\|HTTPS_PUBLISH\)=/d' "$ALNOOR_HOME/.env"
+cat >> "$ALNOOR_HOME/.env" <<EOF
+TLS_KIND=tunnel
+SITE_ADDRESS=http://
+TRUSTED_PROXIES=172.30.0.1/32
+HTTP_PUBLISH=127.0.0.1:8080
+HTTPS_PUBLISH=127.0.0.1:8443
+EOF
+logged bash "$ALNOOR_HOME/current/deploy/server/deploy.sh" --restart
+[ "$(curl -s -H 'Host: alnoor.test.ts.net' http://127.0.0.1:8080/health)" = "Healthy" ] || fail "health over the tunnel port"
+docker port alnoor-caddy-1 | grep -v '127.0.0.1' && fail "Caddy is published on more than 127.0.0.1"
+# As Tailscale does: the tunnel connects from this machine and sends the visitor's address in X-Forwarded-For.
+curl -s -o /dev/null -H 'Host: alnoor.test.ts.net' -H 'X-Forwarded-For: 203.0.113.9' -H 'Content-Type: application/json' \
+  -d '{"phoneNumber":"+919800000001","password":"wrong-password-456"}' http://127.0.0.1:8080/api/auth/login
+ip=$(compose exec -T postgres psql -U alnoor -d alnoor -tAc "select \"IpAddress\" from \"AuditLogs\" order by \"CreatedAt\" desc limit 1")
+[ "$ip" = "203.0.113.9" ] || fail "API saw client address '$ip' instead of the forwarded one"
+
 step "Container hardening"
 [ "$(docker inspect alnoor-api-1 --format '{{.Config.User}}')" != "" ] || fail "API runs as root"
 [ "$(docker inspect alnoor-api-1 --format '{{.HostConfig.ReadonlyRootfs}}')" = true ] || fail "API filesystem is writable"

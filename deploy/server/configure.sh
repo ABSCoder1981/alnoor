@@ -2,6 +2,7 @@
 # Creates or updates /opt/alnoor/.env (the production secrets). Run on the server, in an interactive SSH session:
 #   bash configure.sh --api-host 203.0.113.10 --web-origin https://alnoor.pages.dev     # no domain: the IP address
 #   bash configure.sh --api-host api.example.com --web-origin https://app.example.com
+#   bash configure.sh --api-host alnoor.tail1234.ts.net --web-origin https://alnoor.pages.dev   # home, Tailscale Funnel
 #   bash configure.sh --change-livekit          # new LiveKit key/secret (e.g. after rotating them)
 # The database password and token signing key are generated here and never shown. The LiveKit secret is typed
 # at a hidden prompt. Existing values are kept: the database password in particular must never change after
@@ -30,10 +31,20 @@ LIVEKIT_API_SECRET="$(get LIVEKIT_API_SECRET)"
 POSTGRES_PASSWORD="$(get POSTGRES_PASSWORD)"
 JWT_SIGNING_KEY="$(get JWT_SIGNING_KEY)"
 
-[ -n "$API_HOST" ] || read -r -p "API host (a domain such as api.example.com, or the server IP address): " API_HOST
+[ -n "$API_HOST" ] || read -r -p "API host (a domain, the server IP address, or the home server's *.ts.net name): " API_HOST
 [ -n "$WEB_ORIGIN" ] || read -r -p "Web app address (e.g. https://alnoor.pages.dev): " WEB_ORIGIN
-# An IP address gets a short-lived Let's Encrypt certificate (see deploy/Caddyfile).
-if [[ "$API_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then TLS_KIND=ip; else TLS_KIND=domain; fi
+# An IP address gets a short-lived Let's Encrypt certificate (see deploy/Caddyfile). A *.ts.net name is a home
+# server behind Tailscale Funnel: Tailscale provides HTTPS, and Caddy is published on 127.0.0.1:8080 only.
+SITE_ADDRESS="$API_HOST" TRUSTED_PROXIES=127.0.0.1/32 HTTP_PUBLISH=80 HTTPS_PUBLISH=443
+if [[ "$API_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  TLS_KIND=ip
+elif [[ "$API_HOST" == *.ts.net ]]; then
+  TLS_KIND=tunnel SITE_ADDRESS="http://" HTTP_PUBLISH=127.0.0.1:8080 HTTPS_PUBLISH=127.0.0.1:8443
+  # Docker's published port reaches Caddy from the gateway of the "web" network (172.30.0.0/24 in compose.yml).
+  TRUSTED_PROXIES=172.30.0.1/32
+else
+  TLS_KIND=domain
+fi
 case "$WEB_ORIGIN" in https://*) ;; *) die "The web app address must start with https://" ;; esac
 case "$LIVEKIT_URL" in wss://*) ;; *) die "LIVEKIT_URL must start with wss://" ;; esac
 
@@ -54,6 +65,10 @@ cat > "$tmp" <<EOF
 # ALNoor production settings. Written by configure.sh on $(date -u +%F). Keep private: chmod 600.
 API_HOST=$API_HOST
 TLS_KIND=$TLS_KIND
+SITE_ADDRESS=$SITE_ADDRESS
+TRUSTED_PROXIES=$TRUSTED_PROXIES
+HTTP_PUBLISH=$HTTP_PUBLISH
+HTTPS_PUBLISH=$HTTPS_PUBLISH
 WEB_ORIGIN=$WEB_ORIGIN
 LIVEKIT_URL=$LIVEKIT_URL
 LIVEKIT_API_KEY=$LIVEKIT_API_KEY

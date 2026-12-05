@@ -7,7 +7,7 @@ free plans: Oracle Cloud Always Free, LiveKit Cloud Build, Cloudflare Pages Free
 
 | Part | Where | Notes |
 |---|---|---|
-| API + PostgreSQL + Caddy (HTTPS) | Oracle Cloud Always Free server `alnoor-server` (Hyderabad, arm64, 1 OCPU / 6 GB, Ubuntu 24.04) | Docker Compose, [deploy/compose.yml](../deploy/compose.yml). Only ports 22, 80, 443 open. The database has no port and no internet access. |
+| API + PostgreSQL + Caddy (HTTPS) | Oracle Cloud Always Free server `alnoor-server` (Hyderabad, VM.Standard.E2.1.Micro: x86_64, 1 GB RAM + 2 GB swap, Ubuntu 24.04; created 2026-12-05 because the planned arm64 A1 server never had capacity) | Docker Compose, [deploy/compose.yml](../deploy/compose.yml). Only ports 22, 80, 443 open. The database has no port and no internet access. 1 GB is enough for one class; building an update on the server is slow (swap). |
 | Video/audio | LiveKit Cloud project `wss://aln-u8u6x2ms.livekit.cloud` (Build plan, hard cap, no charges) | The API creates rooms; LiveKit sends webhooks to the API. |
 | Teacher web app | Cloudflare Pages (static files from `web/dist`) | Security headers from `dist/_headers`. |
 | Student app | Signed APK, shared by private link | Talks only to the HTTPS API. |
@@ -175,3 +175,115 @@ and `deploy.sh --restart`. Then update the LiveKit webhook URL and rebuild the w
 - App signing key (and the backup key, if backups are turned on): only on the owner's PC; no USB copy (owner decision).
 - The OCI API key on the PC (`%USERPROFILE%\.oci`) is only needed to manage the server; it can be deleted in the
   Oracle console when setup is finished.
+
+## 12. Home server: Ubuntu in VirtualBox + Tailscale Funnel (no Oracle, no domain)
+
+**Fallback only.** Prepared 2026-12-04 while Oracle had no free capacity; on 2026-12-05 a free Oracle server was
+created after all (section 1), so this is not in use. Keep it for when the Oracle server is lost. The API and
+database would run in an Ubuntu virtual machine on the owner's spare desktop (Intel Pentium G3220, 8 GB, Windows 10, VirtualBox). **Tailscale Funnel**
+gives it a free public HTTPS address such as `https://alnoor.tail1234.ts.net`: the VM connects *out* to Tailscale,
+so no router ports are opened and the home network stays closed. Audio/video still go through LiveKit Cloud and
+the web app stays on Cloudflare Pages; only the API moves.
+
+```
+Phones / browser --HTTPS--> Tailscale Funnel --> (VM) 127.0.0.1:8080 Caddy --> API --> PostgreSQL
+```
+
+Everything below is typed on the desktop. "Windows" = the desktop itself, "Ubuntu" = the Terminal inside the VM
+(open it with **Ctrl+Alt+T**). Commands are copied exactly; `<...>` is replaced with your own value.
+
+### A. Windows: keep the PC and the VM running
+
+1. **Settings > System > Power & sleep**: Sleep = **Never** (screen off is fine).
+2. **Windows Update > Advanced options**: set active hours to cover class times, so it never restarts during a class.
+3. VirtualBox, VM `linux` turned **off** > **Settings**: System > Memory **4096 MB**, Processors **2** (already so).
+   Network: **NAT** is correct (the VM only connects out). Disk: 25 GB is enough.
+4. Start the VM automatically when you sign in to Windows. Open **PowerShell** (normal, not admin) and run:
+
+   ```powershell
+   $vbox = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
+   $action = New-ScheduledTaskAction -Execute $vbox -Argument 'startvm "linux" --type headless'
+   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+   Register-ScheduledTask -TaskName "ALNoor VM autostart" -Action $action -Trigger $trigger
+   ```
+
+   "headless" runs the VM without a window. To see its screen, open VirtualBox and click **Show**.
+   For the VM to start after a power cut without anyone signing in, turn on automatic sign-in for this Windows
+   account (`netplwiz`) and set the BIOS to **Restore on AC power loss: Power On**. A small UPS is recommended.
+5. Tailscale on **Windows** is not needed for ALNoor (the VM has its own). It can stay installed.
+
+### B. Ubuntu: stop the VM from sleeping
+
+**Settings > Power**: Power Mode **Balanced**, **Automatic Suspend: Off**, Screen Blank: any.
+
+### C. Ubuntu: Tailscale and the public address
+
+```bash
+sudo apt update && sudo apt install -y curl git
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --hostname=alnoor
+```
+
+The last command prints a link: open it, sign in with the **same account** as on Windows, and approve the device.
+Then:
+
+```bash
+sudo tailscale funnel --bg 8080
+tailscale funnel status
+```
+
+If it prints a link to enable HTTPS or Funnel, open it, click **Enable**, and run the first command again.
+`tailscale funnel status` shows the public address, e.g. `https://alnoor.tail1234.ts.net` — write it down; it is
+`<API_HOST>` below (without `https://`). In the Tailscale admin console (login.tailscale.com > Machines > alnoor),
+choose **Disable key expiry**, otherwise the server drops off after 180 days.
+
+### D. Ubuntu: install ALNoor
+
+```bash
+git clone https://github.com/ABSCoder1981/alnoor.git ~/alnoor-src
+sudo bash ~/alnoor-src/deploy/server/setup.sh --home
+```
+
+This installs Docker, switches on the firewall (nothing comes in from the network), automatic security updates and
+swap. Then **log out of Ubuntu and back in** (top-right menu > Power Off/Log Out > Log Out), open the Terminal again:
+
+```bash
+bash ~/alnoor-src/deploy/server/configure.sh --api-host <API_HOST> --web-origin https://alnoor-ajq.pages.dev
+```
+
+It asks for the **LiveKit API key and secret** (section 4, step 1; the secret is typed at a hidden prompt — use
+right-click > Paste in the Terminal; nothing appears, that is normal). Then deploy:
+
+```bash
+bash ~/alnoor-src/deploy/server/update.sh
+```
+
+The first build takes 10–20 minutes on this PC. It ends with `Deployed <version>`. Check from any phone on mobile
+data (not home Wi-Fi): `https://<API_HOST>/health` shows **Healthy**.
+
+### E. Finish
+
+1. **Teacher account** (Ubuntu; the password is typed at a hidden prompt):
+
+   ```bash
+   source /opt/alnoor/current/deploy/server/common.sh
+   compose run --rm --no-deps -it api seed-teacher --name "Teacher Name" --phone +91XXXXXXXXXX
+   ```
+
+2. **LiveKit webhook** (section 4, step 2): `https://<API_HOST>/api/webhooks/livekit`.
+3. **Web app and Android app** (section 7, on the development PC) with `https://<API_HOST>`.
+4. **Uptime monitor** (section 3, step 2) on `https://<API_HOST>/health`.
+
+### F. Updating later
+
+On Ubuntu: `bash /opt/alnoor/current/deploy/server/update.sh` — it only deploys code whose CI passed, takes a
+backup first if backups are on, and rolls back by itself if the new version is unhealthy.
+
+### G. Home-server risks
+
+| Risk | What to do |
+|---|---|
+| Power cut, internet outage, Windows restart | Classes cannot start until it is back. UPS; BIOS power-on; auto sign-in; Windows active hours. The VM and ALNoor start by themselves. |
+| Disk failure | With backups off, all data is lost. Backups (section 8) can go to the Cloudflare R2 bucket the owner created. |
+| Windows 10 no longer gets security updates | Nothing on Windows is reachable from the internet (Funnel ends inside the VM, which gets Ubuntu updates). Do not browse or install software on this PC. |
+| Tailscale Funnel limits or outage | Free plan, best effort. The API traffic is small (audio/video go to LiveKit). |
