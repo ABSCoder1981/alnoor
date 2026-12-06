@@ -23,6 +23,13 @@ public sealed class JwtOptions
     [Range(1, 90)]
     public int RefreshTokenDays { get; set; } = 30;
 
+    /// <summary>
+    /// Web sign-in with "Keep me signed in" unticked: the cookie ends with the browser, and the server ends the
+    /// session after this many hours without use (each refresh extends it).
+    /// </summary>
+    [Range(1, 24)]
+    public int SessionRefreshTokenHours { get; set; } = 12;
+
     public byte[] SigningKeyBytes()
     {
         try

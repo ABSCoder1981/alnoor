@@ -351,6 +351,9 @@ namespace ALNoor.Api.Shared.Data.Migrations
                     b.Property<Guid>("FamilyId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsPersistent")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("ReplacedByTokenId")
                         .HasColumnType("uuid");
 

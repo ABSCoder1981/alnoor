@@ -14,7 +14,8 @@ public sealed record LoginRequest(
     [property: Required, StringLength(30)] string PhoneNumber,
     [property: Required, StringLength(PasswordPolicy.MaxLength, MinimumLength = 1)] string Password,
     [property: StringLength(100)] string? DeviceInfo = null,
-    ClientType ClientType = ClientType.Android);
+    ClientType ClientType = ClientType.Android,
+    bool KeepSignedIn = true); // Web only: false = sign-in ends with the browser (and after a few idle hours).
 
 public sealed record RefreshRequest(
     [property: StringLength(100)] string? RefreshToken = null,

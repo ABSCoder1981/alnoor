@@ -102,7 +102,7 @@ internal static class AuthEndpoints
         user.FailedLoginCount = 0;
         user.LockoutEndAt = null;
         user.LastLoginAt = now;
-        var response = tokens.Issue(user, http.Response, request.ClientType, request.DeviceInfo, familyId: null, out _);
+        var response = tokens.Issue(user, http.Response, request.ClientType, request.DeviceInfo, familyId: null, persistent: request.KeepSignedIn, out _);
         audit.Add(AuditActions.LoginSucceeded, user.Id, nameof(User), user.Id, new { client = request.ClientType.ToString() });
         await db.SaveChangesAsync(http.RequestAborted);
         return TypedResults.Ok(response);
@@ -163,7 +163,7 @@ internal static class AuthEndpoints
             return Problems.Forbidden("ACCOUNT_DEACTIVATED", "This account has been deactivated. Contact your teacher.");
         }
 
-        var response = tokens.Issue(user, http.Response, request.ClientType, stored.DeviceInfo, stored.FamilyId, out var replacement);
+        var response = tokens.Issue(user, http.Response, request.ClientType, stored.DeviceInfo, stored.FamilyId, persistent: stored.IsPersistent, out var replacement);
         stored.RevokedAt = now;
         stored.ReplacedByTokenId = replacement.Id;
         try

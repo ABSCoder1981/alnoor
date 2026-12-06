@@ -10,19 +10,25 @@ public sealed class TokenIssuer(AlNoorDbContext db, AccessTokenService accessTok
     public const string RefreshCookieName = "alnoor_rt";
     private const string RefreshCookiePath = "/api/auth";
 
-    /// <summary>Adds a new refresh token (not yet saved) and returns the response. Pass familyId to rotate within a family.</summary>
-    public AuthResponse Issue(User user, HttpResponse response, ClientType client, string? deviceInfo, Guid? familyId, out RefreshToken stored)
+    /// <summary>
+    /// Adds a new refresh token (not yet saved) and returns the response. Pass familyId to rotate within a family.
+    /// persistent: false only for a web sign-in with "Keep me signed in" unticked (browser-session cookie, short lifetime).
+    /// </summary>
+    public AuthResponse Issue(User user, HttpResponse response, ClientType client, string? deviceInfo, Guid? familyId, bool persistent, out RefreshToken stored)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(response);
         var now = time.GetUtcNow();
         var raw = RefreshTokenValue.NewRaw();
+        // Android always keeps its sign-in (encrypted on the device); the choice exists only for the web.
+        persistent = persistent || client != ClientType.Web;
         stored = new RefreshToken
         {
             UserId = user.Id,
             TokenHash = RefreshTokenValue.Hash(raw),
             FamilyId = familyId ?? Guid.CreateVersion7(),
-            ExpiresAt = now.AddDays(jwt.Value.RefreshTokenDays),
+            ExpiresAt = persistent ? now.AddDays(jwt.Value.RefreshTokenDays) : now.AddHours(jwt.Value.SessionRefreshTokenHours),
+            IsPersistent = persistent,
             DeviceInfo = deviceInfo,
             CreatedAt = now,
         };
@@ -32,7 +38,8 @@ public sealed class TokenIssuer(AlNoorDbContext db, AccessTokenService accessTok
         if (client == ClientType.Web)
         {
             var options = RefreshCookieOptions();
-            options.Expires = stored.ExpiresAt;
+            // No Expires = a browser-session cookie: the browser forgets it when it closes.
+            if (persistent) options.Expires = stored.ExpiresAt;
             response.Cookies.Append(RefreshCookieName, raw, options);
         }
 

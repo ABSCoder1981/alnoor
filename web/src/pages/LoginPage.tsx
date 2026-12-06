@@ -9,6 +9,7 @@ export function LoginPage({ notice }: { notice?: string }) {
   const [countryCode, setCountryCode] = useState<string>(countryCodes[0].code)
   const [number, setNumber] = useState('')
   const [password, setPassword] = useState('')
+  const [keepSignedIn, setKeepSignedIn] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -26,7 +27,7 @@ export function LoginPage({ notice }: { notice?: string }) {
     setError(null)
     setSubmitting(true)
     try {
-      await login(phone, password)
+      await login(phone, password, keepSignedIn)
     } catch (e) {
       setError(loginErrorMessage(e))
       setPassword('')
@@ -86,6 +87,15 @@ export function LoginPage({ notice }: { notice?: string }) {
               maxLength={128}
             />
           </label>
+          <div className="keep-signed-in">
+            <label className="check">
+              <input type="checkbox" checked={keepSignedIn} onChange={(e) => setKeepSignedIn(e.target.checked)} aria-describedby="keep-signed-in-hint" />
+              Keep me signed in on this device
+            </label>
+            <p id="keep-signed-in-hint" className="hint">
+              {keepSignedIn ? 'You stay signed in for 30 days.' : 'You are signed out when you close the browser. Use this on a shared computer.'}
+            </p>
+          </div>
           {error && (
             <p className="error" role="alert">
               {error}

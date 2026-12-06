@@ -55,6 +55,36 @@ describe('App authentication flow', () => {
     expect(screen.getByLabelText('Phone number')).toBeTruthy()
   })
 
+  it('keeps the teacher signed in by default, and not when the box is unticked', async () => {
+    routes['/api/auth/login'] = () => json(200, { accessToken: 'a', accessTokenExpiresAt: 'x', user: teacher })
+    const sentLogin = () => {
+      const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/auth/login'))
+      return JSON.parse((call![1] as RequestInit).body as string) as { keepSignedIn: boolean }
+    }
+
+    renderApp()
+    const box = (await screen.findByRole('checkbox', { name: 'Keep me signed in on this device' })) as HTMLInputElement
+    expect(box.checked).toBe(true)
+    expect(screen.getByText('You stay signed in for 30 days.')).toBeTruthy()
+    await userEvent.type(screen.getByLabelText('Phone number'), '9800000001')
+    await userEvent.type(screen.getByLabelText('Password'), 'right-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as Ustadh Ahmed')
+    expect(sentLogin().keepSignedIn).toBe(true)
+
+    cleanup()
+    clearAccessToken()
+    fetchMock.mockClear()
+    renderApp()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Keep me signed in on this device' }))
+    expect(screen.getByText(/signed out when you close the browser/)).toBeTruthy()
+    await userEvent.type(screen.getByLabelText('Phone number'), '9800000001')
+    await userEvent.type(screen.getByLabelText('Password'), 'right-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as Ustadh Ahmed')
+    expect(sentLogin().keepSignedIn).toBe(false)
+  })
+
   it('validates empty fields before calling the server', async () => {
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))

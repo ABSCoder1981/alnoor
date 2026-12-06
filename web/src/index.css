@@ -1067,3 +1067,20 @@ table.data tbody tr:last-child td {
     transition: none !important;
   }
 }
+
+/* Sign-in: "Keep me signed in on this device". */
+.keep-signed-in {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.keep-signed-in .check {
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.keep-signed-in .hint {
+  margin: 0;
+  padding-inline-start: 1.65rem;
+}

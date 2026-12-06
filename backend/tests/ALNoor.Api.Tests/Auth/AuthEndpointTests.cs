@@ -205,6 +205,8 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
         // Web app and API are on different sites (pages.dev + server IP): the cookie must travel cross-site (PRD 17.1).
         Assert.Contains("samesite=none", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("partitioned", cookie, StringComparison.OrdinalIgnoreCase);
+        // "Keep me signed in" is ticked by default: the cookie survives closing the browser.
+        Assert.Contains("expires=", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("path=/api/auth", cookie, StringComparison.OrdinalIgnoreCase);
 
@@ -212,6 +214,50 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
         using var refresh = await client.PostAsJsonAsync("/api/auth/refresh", new { clientType = "web" }, Ct);
         Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
         Assert.False(string.IsNullOrEmpty((await BodyAsync(refresh)).GetProperty("accessToken").GetString()));
+    }
+
+    [Fact]
+    public async Task Web_login_without_keep_signed_in_uses_a_browser_session_cookie_and_keeps_that_choice_on_refresh()
+    {
+        var phone = await fx.CreateTeacherAsync();
+        using var client = fx.Api.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new { phoneNumber = phone, password = DatabaseApiFixture.DefaultPassword, clientType = "web", keepSignedIn = false }, Ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"));
+        Assert.DoesNotContain("expires=", cookie, StringComparison.OrdinalIgnoreCase); // Forgotten when the browser closes.
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+
+        using var refresh = await client.PostAsJsonAsync("/api/auth/refresh", new { clientType = "web" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+        var rotated = Assert.Single(refresh.Headers.GetValues("Set-Cookie"));
+        Assert.DoesNotContain("expires=", rotated, StringComparison.OrdinalIgnoreCase);
+
+        await fx.WithDbAsync(async db =>
+        {
+            var userId = await db.Users.IgnoreQueryFilters().Where(u => u.PhoneNumber == phone).Select(u => u.Id).SingleAsync(Ct);
+            var tokens = await db.RefreshTokens.IgnoreQueryFilters().Where(t => t.UserId == userId).ToListAsync(Ct);
+            Assert.Equal(2, tokens.Count);
+            Assert.All(tokens, t => Assert.False(t.IsPersistent));
+            // The server ends it too: about 12 hours, not 30 days.
+            Assert.All(tokens, t => Assert.InRange(t.ExpiresAt - t.CreatedAt, TimeSpan.FromHours(11), TimeSpan.FromHours(13)));
+        });
+    }
+
+    [Fact]
+    public async Task Android_sign_in_always_stays_signed_in()
+    {
+        var phone = await fx.CreateTeacherAsync();
+        using var client = fx.Api.CreateClient();
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new { phoneNumber = phone, password = DatabaseApiFixture.DefaultPassword, clientType = "android", keepSignedIn = false }, Ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        await fx.WithDbAsync(async db =>
+        {
+            var userId = await db.Users.IgnoreQueryFilters().Where(u => u.PhoneNumber == phone).Select(u => u.Id).SingleAsync(Ct);
+            var token = await db.RefreshTokens.IgnoreQueryFilters().SingleAsync(t => t.UserId == userId, Ct);
+            Assert.True(token.IsPersistent);
+            Assert.True(token.ExpiresAt - token.CreatedAt > TimeSpan.FromDays(29));
+        });
     }
 
     [Fact]

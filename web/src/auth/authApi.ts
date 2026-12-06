@@ -81,12 +81,14 @@ async function authPost(path: string, body: unknown): Promise<Response> {
   return send(path, { ...json(body), credentials: 'include' })
 }
 
-export async function login(phoneNumber: string, password: string): Promise<AuthUser> {
+/** keepSignedIn false: the sign-in ends when the browser closes (shared computers). */
+export async function login(phoneNumber: string, password: string, keepSignedIn = true): Promise<AuthUser> {
   const response = await authPost('/api/auth/login', {
     phoneNumber,
     password,
     clientType: 'Web',
     deviceInfo: navigator.userAgent.slice(0, 100),
+    keepSignedIn,
   })
   if (!response.ok) throw await toApiError(response)
   const body = (await response.json()) as AuthResponse

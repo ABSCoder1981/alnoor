@@ -34,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
-      login: async (phoneNumber, password) => accept(await api.login(phoneNumber, password)),
+      login: async (phoneNumber, password, keepSignedIn) => accept(await api.login(phoneNumber, password, keepSignedIn)),
       logout: async () => {
         await api.logout().catch(() => undefined)
         setState({ status: 'signedOut' })

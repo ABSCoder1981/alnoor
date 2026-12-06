@@ -65,6 +65,13 @@ public sealed class RefreshToken
     public Guid FamilyId { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
+
+    /// <summary>
+    /// False when a web user signed in with "Keep me signed in" unticked: a browser-session cookie and a short
+    /// lifetime. Rotation keeps the choice of the original sign-in.
+    /// </summary>
+    public bool IsPersistent { get; set; } = true;
+
     public DateTimeOffset? RevokedAt { get; set; }
     public Guid? ReplacedByTokenId { get; set; }
     public string? DeviceInfo { get; set; }

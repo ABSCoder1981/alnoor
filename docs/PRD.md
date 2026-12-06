@@ -945,6 +945,8 @@ Content type `application/webhook+json`. Read raw body; verify `Authorization` J
 
 > **Change 2026-12-05 (owner decision):** there is no domain yet, so the web app (Cloudflare Pages, `*.pages.dev`) and the API (server IP) are different sites and a SameSite=Strict cookie is never sent: web sessions could not be renewed after 15 minutes. The refresh cookie is now `SameSite=None; Partitioned; Secure; HttpOnly`. CSRF stays closed because every endpoint that reads it accepts only a JSON body (a cross-site form cannot send one; tested) and CORS admits only the web origin. Safari may still block it. With a domain (web and API on the same site), return to SameSite=Strict.
 
+> **Change 2026-12-06 (owner decision):** the web sign-in has a **"Keep me signed in on this device"** checkbox, ticked by default. Ticked: the refresh cookie lasts 30 days (as before). Unticked (shared computer): a browser-session cookie (no expiry date, forgotten when the browser closes) and a server-side lifetime of 12 hours without use (`Jwt:SessionRefreshTokenHours`); token rotation keeps the choice (`RefreshTokens.IsPersistent`). The app never stores the password itself. Android always keeps the sign-in.
+
 The `role` claim in the access token is only a hint for the UI. Every protected API re-checks the user's role, `IsActive` and ownership from the database (a cached lookup of ≤ 30 s is acceptable).
 
 ### 17.2 Authorization matrix
