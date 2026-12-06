@@ -25,7 +25,6 @@ vi.mock('@livekit/components-react', () => {
     useTracks: () => [],
     useIsSpeaking: () => false,
     TrackToggle: ({ children }: { children?: ReactNode }) => <button type="button">{children}</button>,
-    GridLayout: Pass,
     ParticipantTile: () => null,
     ConnectionQualityIndicator: () => null,
     ParticipantContext: { Provider: Pass },

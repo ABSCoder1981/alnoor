@@ -1,8 +1,6 @@
 import {
   ConnectionQualityIndicator,
-  GridLayout,
   ParticipantContext,
-  ParticipantTile,
   TrackToggle,
   useConnectionState,
   useIsSpeaking,
@@ -19,6 +17,7 @@ import { sessionsApi } from '../api/endpoints'
 import type { Session } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { weakConnectionActions } from './recovery'
+import { VideoStage } from './VideoStage'
 
 const stateLabels: Partial<Record<ConnectionState, string>> = {
   [ConnectionState.Connecting]: 'Joining…',
@@ -123,7 +122,10 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
   return (
     <>
       <header className="room-header">
-        <h2>{session.classTitle}</h2>
+        <div>
+          <p className="eyebrow">Live class</p>
+          <h2>{session.classTitle}</h2>
+        </div>
         <span className={`status status-${state}`} aria-live="polite">
           {stateLabels[state] ?? state}
         </span>
@@ -151,15 +153,17 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
 
       <div className="room-layout">
         <div className="room-main">
-          {!audioOnly && cameraTracks.length > 0 ? (
-            <div className="video-grid">
-              <GridLayout tracks={cameraTracks}>
-                <ParticipantTile />
-              </GridLayout>
-            </div>
-          ) : (
-            <p className="muted">{audioOnly ? 'Audio only: video is off to keep the sound clear.' : 'No cameras are on.'}</p>
-          )}
+          <div className="stage">
+            {!audioOnly && cameraTracks.length > 0 ? (
+              <VideoStage tracks={cameraTracks} />
+            ) : (
+              <div className="stage-empty">
+                <span className="stage-empty-icon" aria-hidden="true">{audioOnly ? '🔊' : '📷'}</span>
+                <p>{audioOnly ? 'Audio only: video is off to keep the sound clear.' : 'No cameras are on.'}</p>
+                {!audioOnly && <p className="muted">Turn on your camera, or ask a student to. Every video can be shown full screen.</p>}
+              </div>
+            )}
+          </div>
 
           <div className="controls" role="toolbar" aria-label="Classroom controls">
             <TrackToggle source={Track.Source.Microphone} showIcon disabled={!connected}>
@@ -171,6 +175,7 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
             <button type="button" className="secondary" aria-pressed={audioOnly} disabled={!connected} onClick={() => setAudioOnly(!audioOnly)}>
               {audioOnly ? 'Audio only: on' : 'Audio only: off'}
             </button>
+            <span className="controls-spacer" />
             <button type="button" className="secondary" onClick={() => room.disconnect()}>
               Leave (class continues)
             </button>

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth/useAuth'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SessionAttendancePage, StudentAttendancePage } from './pages/AttendancePages'
@@ -35,20 +35,25 @@ function App() {
   return (
     <main className="shell">
       <header className="app-header">
-        <div>
-          <h1>ALNoor</h1>
-          <p className="subtitle">Signed in as {user.fullName}</p>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">ن</span>
+          <div>
+            <h1>ALNoor</h1>
+            <p className="subtitle">Signed in as {user.fullName}</p>
+          </div>
         </div>
-        <nav aria-label="Main">
-          <Link to="/">Home</Link>
-          <Link to="/classes">Classes</Link>
-          <Link to="/students">Students</Link>
-          <Link to="/account/password">Password</Link>
-          {LiveKitPoc && <Link to="/dev/livekit">LiveKit test</Link>}
-          <button type="button" className="secondary" onClick={() => void logout()}>
-            Sign out
-          </button>
+        <nav aria-label="Main" className="main-nav">
+          <NavLink to="/" end>
+            Home
+          </NavLink>
+          <NavLink to="/classes">Classes</NavLink>
+          <NavLink to="/students">Students</NavLink>
+          <NavLink to="/account/password">Password</NavLink>
+          {LiveKitPoc && <NavLink to="/dev/livekit">LiveKit test</NavLink>}
         </nav>
+        <button type="button" className="secondary small sign-out" onClick={() => void logout()}>
+          Sign out
+        </button>
       </header>
 
       {user.mustChangePassword ? (

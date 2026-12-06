@@ -20,8 +20,27 @@ export function DashboardPage() {
     .filter((c) => !c.liveSessionId)
     .sort((a, b) => (a.nextOccurrences[0] ?? '9999').localeCompare(b.nextOccurrences[0] ?? '9999'))
 
+  const next = upcoming.find((c) => c.nextOccurrences[0])
+
   return (
     <>
+      {classes.data && (
+        <section className="stats" aria-label="Summary">
+          <div className="stat">
+            <span className="stat-value">{classes.data.length}</span>
+            <span className="stat-label">Classes</span>
+          </div>
+          <div className={`stat${live.length > 0 ? ' stat-live' : ''}`}>
+            <span className="stat-value">{live.length}</span>
+            <span className="stat-label">Live now</span>
+          </div>
+          <div className="stat stat-wide">
+            <span className="stat-value small">{next ? formatDateTime(next.nextOccurrences[0]) : '—'}</span>
+            <span className="stat-label">{next ? `Next: ${next.title}` : 'No upcoming class times'}</span>
+          </div>
+        </section>
+      )}
+
       {live.map((c) => (
         <section key={c.id} className="card live-banner" aria-live="polite">
           <h2>{c.title} is live</h2>

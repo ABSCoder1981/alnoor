@@ -37,7 +37,10 @@ export function LoginPage({ notice }: { notice?: string }) {
 
   return (
     <main className="shell auth">
-      <header>
+      <header className="auth-header">
+        <span className="brand-mark large" aria-hidden="true">
+          ن
+        </span>
         <h1>ALNoor</h1>
         <p className="subtitle">Online Quran Classroom – Teacher</p>
       </header>

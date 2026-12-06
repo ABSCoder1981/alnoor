@@ -385,9 +385,11 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 | 3 | Class management | Create/edit, schedule, enrolled students |
 | 4 | Student management | Same as Android |
 | 5 | Waiting room | Device check: choose mic/camera/speaker, mic level meter, then "Start/Join" |
-| 6 | Live classroom | Built with LiveKit React components, custom-styled; grid layout |
+| 6 | Live classroom | Built with LiveKit React components, custom-styled; grid layout. Every video tile (the teacher's own included) has a **Full screen** button (browser Fullscreen API; Esc or the button returns) |
 | 7 | Participant management | Side panel with mute/remove |
 | 8 | Attendance/history | Tables |
+
+> **Change 2026-12-06 (owner decision):** the teacher web app uses a "glass" visual design: soft pastel background, frosted cards with large rounded corners, pill navigation and buttons, ALNoor green for actions and gold for highlights; layouts adapt from phone width to large monitors. The dashboard shows summary tiles (classes, live now, next class). Full-screen video was added at the owner's request. The Android app keeps its current design for now; restyling it is a later step.
 
 ## 12. System Architecture
 

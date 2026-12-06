@@ -147,7 +147,7 @@ export function ClassroomPage() {
             )}
           </>
         ) : (
-          <section className="card room" data-lk-theme="default">
+          <section className="room">
             <LiveKitRoom
               key={phase.join.token} // A rejoin is a new connection.
               serverUrl={phase.join.livekitUrl}
