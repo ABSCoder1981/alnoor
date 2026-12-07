@@ -44,7 +44,8 @@ class ApiException(
     val code: String,
     message: String,
     val fieldErrors: Map<String, List<String>> = emptyMap(),
-    val lockoutEndsAt: String? = null,
+    /** When a sign-in may be tried again after repeated wrong passwords (WAIT_BEFORE_RETRY). */
+    val retryAt: String? = null,
 ) : Exception(message) {
     companion object {
         const val NETWORK_ERROR = "NETWORK_ERROR"
@@ -62,8 +63,14 @@ class ApiException(
                 code = text("code") ?: "UNKNOWN",
                 message = text("title") ?: "The server returned an error (HTTP $status).",
                 fieldErrors = errors,
-                lockoutEndsAt = text("lockoutEndsAt"),
+                retryAt = text("retryAt"),
             )
         }
     }
 }
+
+/** Why the app signed itself out (shown on the sign-in screen). */
+enum class SessionEndReason { Ended, SignedInElsewhere }
+
+/** Server code: a student signed in on another device, so this one is signed out (PRD FR-AUTH-13). */
+const val SIGNED_IN_ELSEWHERE = "SIGNED_IN_ELSEWHERE"

@@ -43,7 +43,12 @@ public sealed class JwtOptions
     }
 }
 
-/// <summary>Password and lockout policy (PRD 17.3). Rate limits are configurable so tests can raise them.</summary>
+/// <summary>
+/// Password and wrong-password policy (PRD 17.3, changed 2026-12-08): an account is never locked. After
+/// MaxFailedAttempts wrong passwords in a row, each further try must wait SlowDownSeconds (a real person barely
+/// notices; password guessing slows to about one try a minute). A correct password resets the count.
+/// Rate limits are configurable so tests can raise them.
+/// </summary>
 public sealed class LoginPolicyOptions
 {
     public const string SectionName = "Auth:LoginPolicy";
@@ -51,8 +56,8 @@ public sealed class LoginPolicyOptions
     [Range(1, 100)]
     public int MaxFailedAttempts { get; set; } = 5;
 
-    [Range(1, 1440)]
-    public int LockoutMinutes { get; set; } = 15;
+    [Range(1, 3600)]
+    public int SlowDownSeconds { get; set; } = 60;
 
     [Range(1, 10_000)]
     public int LoginRequestsPerMinutePerIp { get; set; } = 10;

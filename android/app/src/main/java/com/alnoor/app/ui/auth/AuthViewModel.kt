@@ -7,6 +7,7 @@ import com.alnoor.app.AppContainer
 import com.alnoor.app.R
 import com.alnoor.app.data.auth.ApiException
 import com.alnoor.app.data.auth.AuthUser
+import com.alnoor.app.data.auth.SessionEndReason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,7 +60,12 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     init {
         restore()
         viewModelScope.launch {
-            auth.sessionEnded.collect { _session.value = SessionState.SignedOut(UiText(R.string.auth_session_ended)) }
+            auth.sessionEnded.collect { reason ->
+                // Signed out without asking: also leave a class in progress, so the microphone and camera stop.
+                if (container.classroom.isActive) container.classroom.leave()
+                val notice = if (reason == SessionEndReason.SignedInElsewhere) R.string.auth_signed_in_elsewhere else R.string.auth_session_ended
+                _session.value = SessionState.SignedOut(UiText(notice))
+            }
         }
     }
 
@@ -139,13 +145,16 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     companion object {
         const val MIN_PASSWORD = 8
 
-        /** US-01: clear errors; lockout shows how long to wait. */
+        /**
+         * US-01: clear errors. Never a lock (PRD 17.3, 2026-12-08): a wrong password explains what to check, and after
+         * several in a row the user is asked to wait a short time, with the number of seconds.
+         */
         fun loginError(e: ApiException, now: Instant = Instant.now()): UiText = when (e.code) {
             "INVALID_CREDENTIALS" -> UiText(R.string.auth_error_invalid_credentials)
-            "ACCOUNT_LOCKED" -> {
-                val until = e.lockoutEndsAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
-                val minutes = until?.let { maxOf(1L, (Duration.between(now, it).seconds + 59) / 60) }
-                if (minutes == null) UiText(R.string.auth_error_locked) else UiText(R.plurals.auth_error_locked_minutes_plural, listOf(minutes), quantity = minutes.toInt())
+            "WAIT_BEFORE_RETRY" -> {
+                val until = e.retryAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+                val seconds = until?.let { Duration.between(now, it).seconds.coerceIn(1L, 3600L) } ?: 60L
+                UiText(R.plurals.auth_error_wait_seconds_plural, listOf(seconds), quantity = seconds.toInt())
             }
             "ACCOUNT_DEACTIVATED" -> UiText(R.string.auth_error_deactivated)
             "RATE_LIMITED" -> UiText(R.string.auth_error_rate_limited)

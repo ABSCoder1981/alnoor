@@ -71,17 +71,18 @@ describe('App authentication flow', () => {
     expect(input.type).toBe('password')
   })
 
-  it('does not show the wrong-password hint when the account is locked', async () => {
+  it('asks to wait after repeated wrong passwords, never locks, and keeps the typing hint', async () => {
     routes['/api/auth/login'] = () =>
-      json(423, { code: 'ACCOUNT_LOCKED', title: 'x', lockoutEndsAt: new Date(Date.now() + 15 * 60_000).toISOString() })
+      json(429, { code: 'WAIT_BEFORE_RETRY', title: 'x', retryAt: new Date(Date.now() + 59_500).toISOString() })
     renderApp()
 
     await userEvent.type(await screen.findByLabelText('Phone number'), '9800000001')
     await userEvent.type(screen.getByLabelText('Password'), 'any-password')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Too many failed attempts/)
-    expect(screen.queryByText(/After 5 wrong passwords/)).toBeNull()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/please wait (59|60) seconds, then try again carefully/)
+    expect(screen.queryByText(/locked/i)).toBeNull()
+    expect(screen.getByText(/you need to wait 1 minute between tries/)).toBeTruthy()
   })
 
   it('keeps the teacher signed in by default, and not when the box is unticked', async () => {
@@ -132,7 +133,7 @@ describe('App authentication flow', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('The phone number or password is incorrect.')
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
-    expect(screen.getByText(/After 5 wrong passwords in a row the account is locked for 15 minutes/)).toBeTruthy()
+    expect(screen.getByText(/After 5 wrong passwords in a row you need to wait 1 minute between tries/)).toBeTruthy()
     const body = JSON.parse(fetchMock.mock.calls.find(([url]) => String(url).includes('/api/auth/login'))![1].body)
     expect(body.phoneNumber).toBe('+919800000001')
   })

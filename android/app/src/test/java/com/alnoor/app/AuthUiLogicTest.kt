@@ -17,14 +17,19 @@ class AuthUiLogicTest {
     }
 
     @Test
-    fun lockoutMessageShowsMinutesRoundedUp() {
-        val error = ApiException(423, "ACCOUNT_LOCKED", "Locked", lockoutEndsAt = "2026-11-25T10:14:10Z")
+    fun repeatedWrongPasswordsAskToWaitWithTheSecondsLeftNeverALock() {
+        val error = ApiException(429, "WAIT_BEFORE_RETRY", "Wait", retryAt = "2026-11-25T10:00:45Z")
 
         val text = AuthViewModel.loginError(error, now = Instant.parse("2026-11-25T10:00:00Z"))
 
-        assertEquals(R.plurals.auth_error_locked_minutes_plural, text.id)
-        assertEquals(listOf<Any>(15L), text.args)
-        assertEquals(15, text.quantity)
+        assertEquals(R.plurals.auth_error_wait_seconds_plural, text.id)
+        assertEquals(listOf<Any>(45L), text.args)
+        assertEquals(45, text.quantity)
+
+        // Without a time from the server: a minute; never zero or negative.
+        assertEquals(listOf<Any>(60L), AuthViewModel.loginError(ApiException(429, "WAIT_BEFORE_RETRY", "Wait")).args)
+        val late = ApiException(429, "WAIT_BEFORE_RETRY", "Wait", retryAt = "2026-11-25T09:59:00Z")
+        assertEquals(listOf<Any>(1L), AuthViewModel.loginError(late, now = Instant.parse("2026-11-25T10:00:00Z")).args)
     }
 
     @Test

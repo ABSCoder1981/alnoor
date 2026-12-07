@@ -9,12 +9,17 @@ namespace ALNoor.Api.Features.Auth;
 
 public sealed record AccessToken(string Token, DateTimeOffset ExpiresAt);
 
-/// <summary>Issues 15-minute access JWTs with claims sub, tid, role, jti (PRD 17.1). The role claim is a UI hint only.</summary>
+/// <summary>
+/// Issues 15-minute access JWTs with claims sub, tid, role, jti (PRD 17.1) and sfid, the refresh-token family of the
+/// sign-in it belongs to (used for "one device at a time" for students). The role claim is a UI hint only.
+/// </summary>
 public sealed class AccessTokenService(IOptions<JwtOptions> options, TimeProvider time)
 {
     private readonly JsonWebTokenHandler _handler = new() { SetDefaultTimesOnTokenCreation = false };
 
-    public AccessToken Create(User user)
+    public const string SessionFamilyClaim = "sfid";
+
+    public AccessToken Create(User user, Guid? sessionFamilyId = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         var settings = options.Value;
@@ -34,6 +39,7 @@ public sealed class AccessTokenService(IOptions<JwtOptions> options, TimeProvide
                 ["tid"] = user.TenantId.ToString(),
                 ["role"] = user.Role.ToString(),
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N"),
+                [SessionFamilyClaim] = (sessionFamilyId ?? Guid.Empty).ToString(),
             },
             SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(settings.SigningKeyBytes()), SecurityAlgorithms.HmacSha256),
         });

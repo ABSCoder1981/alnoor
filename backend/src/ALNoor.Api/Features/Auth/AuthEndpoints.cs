@@ -65,27 +65,31 @@ internal static class AuthEndpoints
             return Problems.Create(StatusCodes.Status401Unauthorized, "INVALID_CREDENTIALS", InvalidCredentialsTitle);
         }
 
+        // Never locked (PRD 17.3, 2026-12-08): after repeated wrong passwords only a short wait. During the wait the
+        // password is not checked at all, so guessing cannot go faster than one try per wait.
         if (user.LockoutEndAt > now)
         {
-            return Locked(user.LockoutEndAt.Value);
+            return WaitBeforeRetry(user.LockoutEndAt.Value);
         }
 
         var verification = hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (verification == PasswordVerificationResult.Failed)
         {
             user.FailedLoginCount++;
-            var locked = user.FailedLoginCount >= policy.Value.MaxFailedAttempts;
-            if (locked)
+            var slowDown = user.FailedLoginCount >= policy.Value.MaxFailedAttempts;
+            if (slowDown)
             {
-                user.LockoutEndAt = now.AddMinutes(policy.Value.LockoutMinutes);
-                user.FailedLoginCount = 0;
-                audit.Add(AuditActions.AccountLocked, user.Id, nameof(User), user.Id);
+                user.LockoutEndAt = now.AddSeconds(policy.Value.SlowDownSeconds);
+                if (user.FailedLoginCount == policy.Value.MaxFailedAttempts)
+                {
+                    audit.Add(AuditActions.LoginSlowedDown, user.Id, nameof(User), user.Id);
+                }
             }
 
             audit.Add(AuditActions.LoginFailed, user.Id, nameof(User), user.Id, new { reason = "password" });
             await db.SaveChangesAsync(http.RequestAborted);
-            return locked
-                ? Locked(user.LockoutEndAt!.Value)
+            return slowDown
+                ? WaitBeforeRetry(user.LockoutEndAt!.Value)
                 : Problems.Create(StatusCodes.Status401Unauthorized, "INVALID_CREDENTIALS", InvalidCredentialsTitle);
         }
 
@@ -101,9 +105,33 @@ internal static class AuthEndpoints
 
         user.FailedLoginCount = 0;
         user.LockoutEndAt = null;
+
+        // The web app is for teachers. Refused here (not only in the browser) so that a student trying the website
+        // does not sign their phone out under the one-device rule below.
+        if (user.Role == UserRole.Student && request.ClientType == ClientType.Web)
+        {
+            await db.SaveChangesAsync(http.RequestAborted);
+            return Problems.Forbidden("WEB_TEACHERS_ONLY", "The web app is for teachers. Students use the ALNoor Android app.");
+        }
+
         user.LastLoginAt = now;
-        var response = tokens.Issue(user, http.Response, request.ClientType, request.DeviceInfo, familyId: null, persistent: request.KeepSignedIn, out _);
+        var response = tokens.Issue(user, http.Response, request.ClientType, request.DeviceInfo, familyId: null, persistent: request.KeepSignedIn, out var stored);
         audit.Add(AuditActions.LoginSucceeded, user.Id, nameof(User), user.Id, new { client = request.ClientType.ToString() });
+
+        // Students: one device at a time (PRD FR-AUTH-13). The newest sign-in wins; every other device is signed out
+        // (its refresh token is revoked now, its access token is refused from the next request on).
+        if (user.Role == UserRole.Student)
+        {
+            var others = await db.RefreshTokens.IgnoreQueryFilters()
+                .Where(t => t.UserId == user.Id && t.RevokedAt == null && t.ExpiresAt > now)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), http.RequestAborted);
+            user.ActiveSessionFamilyId = stored.FamilyId;
+            if (others > 0)
+            {
+                audit.Add(AuditActions.SignedOutOtherDevices, user.Id, nameof(User), user.Id, new { devices = others });
+            }
+        }
+
         await db.SaveChangesAsync(http.RequestAborted);
         return TypedResults.Ok(response);
     }
@@ -133,6 +161,13 @@ internal static class AuthEndpoints
         var user = await db.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == stored.UserId, http.RequestAborted);
         tenant.Set(user.TenantId);
         var now = time.GetUtcNow();
+
+        // A student signed in on another device since this one (FR-AUTH-13). Checked before the reuse rule: this
+        // is not theft, and the user should be told why.
+        if (user.ActiveSessionFamilyId is { } active && stored.FamilyId != active)
+        {
+            return SignedInElsewhere(http);
+        }
 
         if (stored.RevokedAt is not null)
         {
@@ -310,9 +345,17 @@ internal static class AuthEndpoints
 
     internal static StudentDto ToStudentDto(User u) => new(u.Id, u.FullName, u.PhoneNumber, u.Role, u.IsActive, u.MustChangePassword);
 
-    private static ProblemHttpResult Locked(DateTimeOffset until) =>
-        Problems.Create(StatusCodes.Status423Locked, "ACCOUNT_LOCKED", "Too many failed attempts. Try again later.",
-            new Dictionary<string, object?> { ["lockoutEndsAt"] = until });
+    private static ProblemHttpResult WaitBeforeRetry(DateTimeOffset until) =>
+        Problems.Create(StatusCodes.Status429TooManyRequests, "WAIT_BEFORE_RETRY", "The password was wrong several times. Wait a minute, then try again.",
+            new Dictionary<string, object?> { ["retryAt"] = until });
+
+    private static ProblemHttpResult SignedInElsewhere(HttpContext http)
+    {
+        TokenIssuer.ClearCookie(http.Response);
+        return Problems.Create(StatusCodes.Status401Unauthorized, SignedInElsewhereCode, "You signed in on another device, so you were signed out here.");
+    }
+
+    internal const string SignedInElsewhereCode = "SIGNED_IN_ELSEWHERE";
 
     private static ProblemHttpResult InvalidRefresh(HttpContext? http = null)
     {

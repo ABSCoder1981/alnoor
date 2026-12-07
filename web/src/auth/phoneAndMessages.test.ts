@@ -15,11 +15,19 @@ describe('toInternational', () => {
 })
 
 describe('loginErrorMessage', () => {
-  it('explains a lockout in minutes', () => {
+  it('asks to wait the seconds left after repeated wrong passwords (never a lock)', () => {
     const now = new Date('2026-11-25T10:00:00Z')
-    const error = new ApiError(423, 'ACCOUNT_LOCKED', 'Locked', {}, '2026-11-25T10:14:10Z')
+    const error = new ApiError(429, 'WAIT_BEFORE_RETRY', 'Wait', {}, '2026-11-25T10:00:45Z')
 
-    expect(loginErrorMessage(error, now)).toBe('Too many failed attempts. Try again in 15 minutes.')
+    expect(loginErrorMessage(error, now)).toBe(
+      'The password was wrong several times. For your safety, please wait 45 seconds, then try again carefully.',
+    )
+    expect(loginErrorMessage(new ApiError(429, 'WAIT_BEFORE_RETRY', 'Wait'), now)).toMatch(/wait 60 seconds/)
+    expect(loginErrorMessage(new ApiError(429, 'WAIT_BEFORE_RETRY', 'Wait', {}, '2026-11-25T09:59:00Z'), now)).toMatch(/wait 1 second,/)
+  })
+
+  it('tells a student that the web app is for teachers', () => {
+    expect(loginErrorMessage(new ApiError(403, 'WEB_TEACHERS_ONLY', 'x'))).toBe('The web app is for teachers. Students use the ALNoor Android app.')
   })
 
   it('uses one message for wrong password and unknown phone', () => {

@@ -3,6 +3,9 @@ package com.alnoor.app
 import com.alnoor.app.data.auth.ApiException
 import com.alnoor.app.data.auth.AuthRepository
 import com.alnoor.app.data.auth.RefreshTokenStore
+import com.alnoor.app.data.auth.SessionEndReason
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
@@ -60,16 +63,16 @@ class AuthRepositoryTest {
     }
 
     @Test
-    fun loginErrorsCarryTheServerCodeAndLockoutTime() = runTest {
-        server.enqueue(json(423, """{"code":"ACCOUNT_LOCKED","title":"Locked","lockoutEndsAt":"2026-11-25T10:15:00Z"}"""))
+    fun loginErrorsCarryTheServerCodeAndRetryTime() = runTest {
+        server.enqueue(json(429, """{"code":"WAIT_BEFORE_RETRY","title":"Wait","retryAt":"2026-11-25T10:15:00Z"}"""))
 
         try {
             repo.login("+919800000001", "x")
             fail("expected ApiException")
         } catch (e: ApiException) {
-            assertEquals(423, e.status)
-            assertEquals("ACCOUNT_LOCKED", e.code)
-            assertEquals("2026-11-25T10:15:00Z", e.lockoutEndsAt)
+            assertEquals(429, e.status)
+            assertEquals("WAIT_BEFORE_RETRY", e.code)
+            assertEquals("2026-11-25T10:15:00Z", e.retryAt)
         }
         assertNull(store.token)
     }
@@ -105,6 +108,34 @@ class AuthRepositoryTest {
 
         assertNull(repo.restore())
         assertNull(store.token)
+    }
+
+    @Test
+    fun refreshRejectedBecauseOfASignInElsewhereSaysSo() = runTest {
+        val reasons = mutableListOf<SessionEndReason>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.sessionEnded.collect { reasons += it } }
+        store.token = "refresh-old-phone"
+        server.enqueue(json(401, """{"code":"SIGNED_IN_ELSEWHERE"}"""))
+
+        assertNull(repo.restore())
+        assertNull(store.token)
+        assertEquals(listOf(SessionEndReason.SignedInElsewhere), reasons)
+    }
+
+    @Test
+    fun aRequestRefusedBecauseOfASignInElsewhereSignsThisPhoneOutWithoutRefreshing() = runTest {
+        val reasons = mutableListOf<SessionEndReason>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.sessionEnded.collect { reasons += it } }
+        server.enqueue(json(200, authBody("access-1", "refresh-1")))
+        repo.login("+919800000001", "secret-pass")
+        server.enqueue(json(401, """{"code":"SIGNED_IN_ELSEWHERE"}"""))
+
+        val response = repo.authenticatedClient.newCall(Request.Builder().url(server.url("/api/classes")).build()).execute()
+
+        assertEquals(401, response.code)
+        assertEquals(2, server.requestCount) // login + the refused call; no refresh
+        assertNull(store.token)
+        assertEquals(listOf(SessionEndReason.SignedInElsewhere), reasons)
     }
 
     @Test

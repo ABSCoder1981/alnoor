@@ -38,10 +38,10 @@ class AuthRepository(
     @Volatile
     private var accessToken: String? = null
 
-    private val _sessionEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _sessionEnded = MutableSharedFlow<SessionEndReason>(extraBufferCapacity = 1)
 
-    /** Emits when the session ends without the user asking (refresh rejected, account deactivated). */
-    val sessionEnded: SharedFlow<Unit> = _sessionEnded
+    /** Emits when the session ends without the user asking (refresh rejected, account deactivated, signed in elsewhere). */
+    val sessionEnded: SharedFlow<SessionEndReason> = _sessionEnded
 
     private val publicClient = baseClient.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -104,7 +104,8 @@ class AuthRepository(
             return body.user
         }
         if (response.code() == 401 || response.code() == 403) {
-            endSession(notify = true)
+            val code = runCatching { ApiException.fromProblem(response.code(), response.errorBody()?.string(), json).code }.getOrNull()
+            endSession(notify = true, reason = if (code == SIGNED_IN_ELSEWHERE) SessionEndReason.SignedInElsewhere else SessionEndReason.Ended)
             return null
         }
         throw ApiException.fromProblem(response.code(), response.errorBody()?.string(), json)
@@ -132,10 +133,18 @@ class AuthRepository(
         body.refreshToken?.let { tokenStore.set(it) }
     }
 
-    private suspend fun endSession(notify: Boolean) {
+    private suspend fun endSession(notify: Boolean, reason: SessionEndReason = SessionEndReason.Ended) {
         accessToken = null
         tokenStore.set(null)
-        if (notify) _sessionEnded.tryEmit(Unit)
+        if (notify) _sessionEnded.tryEmit(reason)
+    }
+
+    /**
+     * A student signed in on another phone (PRD FR-AUTH-13): this phone is signed out. Only if [failedToken] is still
+     * the current one, so a request that raced with a new sign-in on this same phone cannot sign it out.
+     */
+    private suspend fun signedInElsewhere(failedToken: String) = refreshMutex.withLock {
+        if (accessToken == failedToken) endSession(notify = true, reason = SessionEndReason.SignedInElsewhere)
     }
 
     private suspend fun <T> call(block: suspend () -> T): T = try {
@@ -157,8 +166,12 @@ class AuthRepository(
             // Only an expired/invalid access token is a reason to refresh. Other 401s (e.g. wrong current password
             // when changing it) carry their own code and must reach the caller unchanged.
             val code = runCatching { ApiException.fromProblem(401, response.peekBody(4096).string(), json).code }.getOrNull()
-            if (code != "UNAUTHENTICATED") return null
             val failed = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
+            if (code == SIGNED_IN_ELSEWHERE) {
+                runBlocking { signedInElsewhere(failed) }
+                return null
+            }
+            if (code != "UNAUTHENTICATED") return null
             // OkHttp authenticators are synchronous; this runs on OkHttp's background thread.
             val fresh = runBlocking { refreshAfter(failed) } ?: return null
             return response.request.newBuilder().header("Authorization", "Bearer $fresh").build()

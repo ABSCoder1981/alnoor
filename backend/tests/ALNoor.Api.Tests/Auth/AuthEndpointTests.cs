@@ -86,7 +86,7 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
     }
 
     [Fact]
-    public async Task Five_failures_lock_the_account_even_for_the_correct_password()
+    public async Task Wrong_passwords_never_lock_the_account_only_slow_it_down()
     {
         var phone = await fx.CreateTeacherAsync();
 
@@ -96,15 +96,134 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
             Assert.Equal(HttpStatusCode.Unauthorized, failed.StatusCode);
         }
 
+        // The 5th wrong password in a row: wait a minute (not a 15-minute lock).
         using var fifth = await PostLoginAsync(phone, "wrong-password-5");
-        Assert.Equal((HttpStatusCode)423, fifth.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, fifth.StatusCode);
         var body = await BodyAsync(fifth);
-        Assert.Equal("ACCOUNT_LOCKED", body.GetProperty("code").GetString());
-        var until = DateTimeOffset.Parse(body.GetProperty("lockoutEndsAt").GetString()!, System.Globalization.CultureInfo.InvariantCulture);
-        Assert.InRange(until - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(14), TimeSpan.FromMinutes(16));
+        Assert.Equal("WAIT_BEFORE_RETRY", body.GetProperty("code").GetString());
+        var until = DateTimeOffset.Parse(body.GetProperty("retryAt").GetString()!, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.InRange(until - DateTimeOffset.UtcNow, TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(75));
 
+        // During the wait the password is not even checked (guessing cannot go faster).
+        using var tooSoon = await PostLoginAsync(phone, DatabaseApiFixture.DefaultPassword);
+        Assert.Equal(HttpStatusCode.TooManyRequests, tooSoon.StatusCode);
+
+        // After the wait the correct password works at once.
+        await EndWaitAsync(phone);
         using var correct = await PostLoginAsync(phone, DatabaseApiFixture.DefaultPassword);
-        Assert.Equal((HttpStatusCode)423, correct.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, correct.StatusCode);
+        await fx.WithDbAsync(async db =>
+        {
+            var user = await db.Users.IgnoreQueryFilters().SingleAsync(u => u.PhoneNumber == phone, Ct);
+            Assert.Equal(0, user.FailedLoginCount);
+            Assert.Null(user.LockoutEndAt);
+        });
+    }
+
+    [Fact]
+    public async Task After_the_wait_each_further_wrong_password_asks_to_wait_again()
+    {
+        var phone = await fx.CreateTeacherAsync();
+        for (var i = 1; i <= 5; i++)
+        {
+            (await PostLoginAsync(phone, $"wrong-password-{i}")).Dispose();
+        }
+
+        await EndWaitAsync(phone);
+        using var sixth = await PostLoginAsync(phone, "wrong-password-6");
+        Assert.Equal(HttpStatusCode.TooManyRequests, sixth.StatusCode);
+        Assert.Equal("WAIT_BEFORE_RETRY", (await BodyAsync(sixth)).GetProperty("code").GetString());
+
+        // One "slowed down" audit entry for the run of failures, one "failed" entry per wrong password.
+        await fx.WithDbAsync(async db =>
+        {
+            var user = await db.Users.IgnoreQueryFilters().SingleAsync(u => u.PhoneNumber == phone, Ct);
+            var actions = await db.AuditLogs.IgnoreQueryFilters().Where(a => a.EntityId == user.Id).Select(a => a.Action).ToListAsync(Ct);
+            Assert.Equal(1, actions.Count(a => a == "auth.slowed_down"));
+            Assert.Equal(6, actions.Count(a => a == "auth.login_failed"));
+            Assert.DoesNotContain("auth.locked", actions);
+        });
+    }
+
+    private Task EndWaitAsync(string phone) => fx.WithDbAsync(async db =>
+    {
+        var user = await db.Users.IgnoreQueryFilters().SingleAsync(u => u.PhoneNumber == phone, Ct);
+        user.LockoutEndAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync(Ct);
+    });
+
+    [Fact]
+    public async Task A_students_newest_sign_in_signs_out_their_other_device()
+    {
+        using var teacher = await fx.ClientForAsync(await fx.CreateTeacherAsync());
+        var (_, phone) = await fx.CreateActiveStudentAsync(teacher);
+
+        var oldPhone = await fx.LoginAsync(phone);
+        using var oldClient = fx.Client();
+        oldClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", oldPhone.GetProperty("accessToken").GetString());
+        using (var before = await oldClient.GetAsync("/api/auth/me", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        }
+
+        var newPhone = await fx.LoginAsync(phone);
+
+        // The old device is refused at once (its access token has not expired yet) and cannot renew its sign-in.
+        using var refused = await oldClient.GetAsync("/api/classes", Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.Equal("SIGNED_IN_ELSEWHERE", (await BodyAsync(refused)).GetProperty("code").GetString());
+        using var renew = await oldClient.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = oldPhone.GetProperty("refreshToken").GetString() }, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, renew.StatusCode);
+        Assert.Equal("SIGNED_IN_ELSEWHERE", (await BodyAsync(renew)).GetProperty("code").GetString());
+
+        // The new device works, also after renewing (rotation keeps the same sign-in).
+        using var newClient = fx.Client();
+        var refreshed = await newClient.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = newPhone.GetProperty("refreshToken").GetString() }, Ct);
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+        var renewed = await BodyAsync(refreshed);
+        refreshed.Dispose();
+        newClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", renewed.GetProperty("accessToken").GetString());
+        using var works = await newClient.GetAsync("/api/classes", Ct);
+        Assert.Equal(HttpStatusCode.OK, works.StatusCode);
+
+        await fx.WithDbAsync(async db =>
+        {
+            var userId = await db.Users.IgnoreQueryFilters().Where(u => u.PhoneNumber == phone).Select(u => u.Id).SingleAsync(Ct);
+            Assert.Contains(await db.AuditLogs.IgnoreQueryFilters().Where(a => a.EntityId == userId).Select(a => a.Action).ToListAsync(Ct), a => a == "auth.other_devices_signed_out");
+        });
+    }
+
+    [Fact]
+    public async Task A_teacher_can_stay_signed_in_on_several_devices()
+    {
+        var phone = await fx.CreateTeacherAsync();
+        var computer = await fx.LoginAsync(phone, clientType: "Web");
+        var mobile = await fx.LoginAsync(phone);
+
+        using var client = fx.Client();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", computer.GetProperty("accessToken").GetString());
+        using var stillSignedIn = await client.GetAsync("/api/classes", Ct);
+        Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
+        using var renew = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = mobile.GetProperty("refreshToken").GetString() }, Ct);
+        Assert.Equal(HttpStatusCode.OK, renew.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_student_cannot_sign_in_on_the_web_app_and_their_phone_stays_signed_in()
+    {
+        using var teacher = await fx.ClientForAsync(await fx.CreateTeacherAsync());
+        var (_, phone) = await fx.CreateActiveStudentAsync(teacher);
+        var onPhone = await fx.LoginAsync(phone);
+
+        using var web = await PostLoginAsync(phone, DatabaseApiFixture.DefaultPassword, clientType: "Web");
+        Assert.Equal(HttpStatusCode.Forbidden, web.StatusCode);
+        Assert.Equal("WEB_TEACHERS_ONLY", (await BodyAsync(web)).GetProperty("code").GetString());
+        Assert.False(web.Headers.TryGetValues("Set-Cookie", out _));
+
+        using var client = fx.Client();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", onPhone.GetProperty("accessToken").GetString());
+        using var stillSignedIn = await client.GetAsync("/api/classes", Ct);
+        Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
     }
 
     [Fact]

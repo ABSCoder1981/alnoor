@@ -31,7 +31,8 @@ public static class AuditActions
 {
     public const string LoginSucceeded = "auth.login";
     public const string LoginFailed = "auth.login_failed";
-    public const string AccountLocked = "auth.locked";
+    public const string LoginSlowedDown = "auth.slowed_down";
+    public const string SignedOutOtherDevices = "auth.other_devices_signed_out";
     public const string RefreshTokenReused = "auth.refresh_token_reused";
     public const string Logout = "auth.logout";
     public const string PasswordChanged = "auth.password_changed";

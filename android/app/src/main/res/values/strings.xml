@@ -22,11 +22,10 @@
     <string name="auth_error_phone_required">Enter your phone number.</string>
     <string name="auth_error_password_required">Enter your password.</string>
     <string name="auth_error_phone_invalid">Check the phone number and country code.</string>
-    <string name="auth_error_invalid_credentials">The phone number or password is incorrect.</string>
-    <string name="auth_error_locked">Too many failed attempts. Please wait and try again.</string>
-    <plurals name="auth_error_locked_minutes_plural">
-        <item quantity="one">Too many failed attempts. Try again in %d minute.</item>
-        <item quantity="other">Too many failed attempts. Try again in %d minutes.</item>
+    <string name="auth_error_invalid_credentials">The phone number or password is incorrect. Check each letter: capital letters, spaces and numbers all count. Tap Show password to see what you typed. After 5 wrong passwords in a row you need to wait 1 minute between tries.</string>
+    <plurals name="auth_error_wait_seconds_plural">
+        <item quantity="one">The password was wrong several times. For your safety, please wait %d second, then try again carefully.</item>
+        <item quantity="other">The password was wrong several times. For your safety, please wait %d seconds, then try again carefully.</item>
     </plurals>
     <string name="auth_error_deactivated">This account has been deactivated. Contact your teacher.</string>
     <string name="auth_error_rate_limited">Too many login attempts. Wait a minute and try again.</string>
@@ -34,6 +33,7 @@
     <string name="auth_error_not_configured">The server address is not set.</string>
     <string name="auth_error_generic">Something went wrong. Please try again.</string>
     <string name="auth_session_ended">Your session has ended. Sign in again.</string>
+    <string name="auth_signed_in_elsewhere">You signed in on another phone, so you were signed out on this one. To use ALNoor here again, sign in.</string>
 
     <!-- Change password (PRD 11.2 screen 2a) -->
     <string name="password_forced_title">Choose a new password</string>

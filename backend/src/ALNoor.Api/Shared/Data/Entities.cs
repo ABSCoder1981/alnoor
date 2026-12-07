@@ -43,8 +43,15 @@ public sealed class User
     public bool IsActive { get; set; } = true;
     public bool MustChangePassword { get; set; }
     public int FailedLoginCount { get; set; }
+    /// <summary>After repeated wrong passwords, no sign-in attempt is checked before this time (a short wait, not a lock).</summary>
     public DateTimeOffset? LockoutEndAt { get; set; }
     public DateTimeOffset? LastLoginAt { get; set; }
+
+    /// <summary>
+    /// Students only (PRD FR-AUTH-13): the refresh-token family of their newest sign-in. Access tokens carry it as
+    /// "sfid"; a token from any other family is rejected with SIGNED_IN_ELSEWHERE. Null for teachers (many devices).
+    /// </summary>
+    public Guid? ActiveSessionFamilyId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid? CreatedByUserId { get; set; }

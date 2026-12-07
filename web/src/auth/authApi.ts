@@ -20,14 +20,14 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fieldErrors: Record<string, string[]>
-  readonly lockoutEndsAt?: string
+  readonly retryAt?: string
 
-  constructor(status: number, code: string, message: string, fieldErrors: Record<string, string[]> = {}, lockoutEndsAt?: string) {
+  constructor(status: number, code: string, message: string, fieldErrors: Record<string, string[]> = {}, retryAt?: string) {
     super(message)
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
-    this.lockoutEndsAt = lockoutEndsAt
+    this.retryAt = retryAt
   }
 }
 
@@ -59,14 +59,14 @@ async function toApiError(response: Response): Promise<ApiError> {
     code?: string
     title?: string
     errors?: Record<string, string[]>
-    lockoutEndsAt?: string
+    retryAt?: string
   } | null
   return new ApiError(
     response.status,
     problem?.code ?? 'UNKNOWN',
     problem?.title ?? `The server returned an error (HTTP ${response.status}).`,
     problem?.errors ?? {},
-    problem?.lockoutEndsAt,
+    problem?.retryAt,
   )
 }
 

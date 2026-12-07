@@ -34,7 +34,7 @@ public sealed class TokenIssuer(AlNoorDbContext db, AccessTokenService accessTok
         };
         db.RefreshTokens.Add(stored);
 
-        var access = accessTokens.Create(user);
+        var access = accessTokens.Create(user, stored.FamilyId);
         if (client == ClientType.Web)
         {
             var options = RefreshCookieOptions();

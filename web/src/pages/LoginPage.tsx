@@ -36,7 +36,8 @@ export function LoginPage({ notice }: { notice?: string }) {
     } catch (e) {
       setError(loginErrorMessage(e))
       // The server never says how many tries are left (that would reveal which numbers have accounts), so state the rule.
-      setWrongPassword(e instanceof ApiError && e.code === 'INVALID_CREDENTIALS')
+      // Never a lock: after 5 wrong passwords in a row only a 1-minute wait (PRD 17.3, 2026-12-08).
+      setWrongPassword(e instanceof ApiError && (e.code === 'INVALID_CREDENTIALS' || e.code === 'WAIT_BEFORE_RETRY'))
       setPassword('')
     } finally {
       setSubmitting(false)
@@ -126,8 +127,8 @@ export function LoginPage({ notice }: { notice?: string }) {
           )}
           {wrongPassword && (
             <p className="hint lockout-hint">
-              Check each character: capital letters, spaces and numbers all count. After 5 wrong passwords in a row the
-              account is locked for 15 minutes.
+              Check each character: capital letters, spaces and numbers all count. Tap Show to see what you typed. After 5
+              wrong passwords in a row you need to wait 1 minute between tries.
             </p>
           )}
           <button type="submit" disabled={submitting}>

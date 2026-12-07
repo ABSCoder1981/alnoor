@@ -161,7 +161,8 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-AUTH-09 | Teacher resets a student's password to a temporary one; student must change it at next login. | M |
 | FR-AUTH-10 | User can change their own password. | M |
 | FR-AUTH-11 | First teacher account is created by a developer seed command. | M |
-| FR-AUTH-12 | Login is rate-limited and temporarily locked after repeated failures. | M |
+| FR-AUTH-12 | Login is rate-limited. An account is **never locked**: each wrong password shows a friendly warning, and after 5 wrong passwords in a row each further try must wait 1 minute (a correct password resets this). *(Changed by owner decision 2026-12-08: users are not very used to phones and computers; a 15-minute lock was too harsh.)* | M |
+| FR-AUTH-13 | **Students: one device at a time.** A student's newest sign-in wins; every other device is signed out at once and shows "You signed in on another phone, so you were signed out on this one". Teachers may stay signed in on several devices (computer + phone). Students cannot sign in on the web app (`WEB_TEACHERS_ONLY`), so trying it never signs their phone out. *(Added by owner decision 2026-12-08.)* | M |
 
 ### 7.2 Class management
 
@@ -240,7 +241,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 
 | ID | As a… | I want to… | So that… | Acceptance (summary) |
 |---|---|---|---|---|
-| US-01 | Teacher | log in with my phone number and password | I can manage my classes | Valid credentials → dashboard; wrong → clear error; locked after repeated failures |
+| US-01 | Teacher | log in with my phone number and password | I can manage my classes | Valid credentials → dashboard; wrong → clear error with what to check; after 5 wrong in a row a 1-minute wait (never locked) |
 | US-02 | Teacher | create student accounts | only my students can use the app | Student created with temporary password; must change at first login |
 | US-03 | Teacher | deactivate a student | they lose access immediately | Cannot log in or join; removed from live room |
 | US-04 | Teacher | reset a student's password | they can get back in without OTP | Temporary password works once, then forced change |
@@ -360,7 +361,7 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 | # | Screen | Who | Key content | Notes |
 |---|---|---|---|---|
 | 1 | Splash | All | Logo, loading | Checks stored refresh token → dashboard or login |
-| 2 | Login | All | Country code + phone, password, Login button, "Forgot password? Ask your teacher" text | Shows lockout/deactivation messages clearly |
+| 2 | Login | All | Country code + phone, password, Login button, "Forgot password? Ask your teacher" text | Shows wrong-password, wait and deactivation messages clearly |
 | 2a | Change password | All | Forced after temporary password | — |
 | 3 | Teacher dashboard | Teacher | Live session banner (if any), today's classes, quick "Start" buttons, links to Classes/Students/Attendance | — |
 | 4 | Student dashboard | Student | Enrolled classes with next time; big "Join" when live | Auto-refresh every 10 s while visible |
@@ -817,7 +818,7 @@ Response 200:
 ```
 (Web: `refreshToken` is set as an HttpOnly cookie instead of returned in the body.)
 Validation: phone parseable to E.164; password 1–128 chars.
-Errors: 401 `INVALID_CREDENTIALS` (same message for unknown phone and wrong password), 403 `ACCOUNT_DEACTIVATED`, 423 `ACCOUNT_LOCKED` (with `lockoutEndsAt`), 429.
+Errors: 401 `INVALID_CREDENTIALS` (same message for unknown phone and wrong password), 403 `ACCOUNT_DEACTIVATED`, 403 `WEB_TEACHERS_ONLY` (a student with `clientType: "web"`), 429 `WAIT_BEFORE_RETRY` (with `retryAt`; after 5 wrong passwords in a row), 429 `RATE_LIMITED`. A student's successful login revokes their other refresh tokens (FR-AUTH-13); requests and refreshes from those devices then get 401 `SIGNED_IN_ELSEWHERE`. *(423 `ACCOUNT_LOCKED` removed 2026-12-08.)*
 
 #### `POST /api/auth/refresh` — Public (needs refresh token)
 Request: `{ "refreshToken": "…" }` (Android) or cookie (web). Response 200: same shape as login. Old token is revoked and replaced (rotation).
@@ -963,10 +964,10 @@ The `role` claim in the access token is only a hint for the UI. Every protected 
 | View session/class attendance | ✓ | ✗ | — |
 | View own attendance | — | ✓ | — |
 
-### 17.3 Password & lockout policy
+### 17.3 Password and wrong-password policy
 
 - Minimum 8 characters, max 128; no forced complexity rules (better for non-technical users); block the most common passwords.
-- 5 failed attempts → 15-minute lockout; counter resets on success.
+- Never a lock (changed 2026-12-08): after 5 wrong passwords in a row, each further try must wait 1 minute (`Auth:LoginPolicy:SlowDownSeconds`); during the wait the password is not checked, so guessing stays at about one try a minute. A correct password resets the count. The apps explain after each wrong password what to check (capitals, spaces, Show password) and that the wait exists.
 - Login rate limit: 10 requests/min per IP and 5/min per phone number.
 
 ## 18. Audio/Video Quality Strategy
@@ -1298,7 +1299,8 @@ Estimates only — confirm from the LiveKit dashboard after the first classes. *
 | T27 | Webhook missed (simulated) | Session end reconciliation fixes attendance |
 | T28 | Teacher connection drops 2 min | Session stays live; teacher rejoins |
 | T29 | Teacher never returns | Session auto-ends after timeout |
-| T30 | Brute-force login | Lockout + 429 |
+| T30 | Brute-force login | 1-minute wait after 5 wrong in a row (429 `WAIT_BEFORE_RETRY`), never a lock; 429 rate limit |
+| T30a | Student signs in on a second phone | First phone is signed out at once with "You signed in on another phone"; a teacher stays signed in on both |
 | T31 | Devices: at least 1 low-end (2–3 GB RAM), 2 mid-range, 1 recent; Android 9–15+; Samsung + Xiaomi/Redmi + one other brand | All above pass on the agreed core set |
 
 ## 25. Acceptance Criteria (pilot release)

@@ -50,6 +50,15 @@ internal sealed class AppUserFilter(UserRole[] allowedRoles) : IEndpointFilter
             return Problems.Forbidden("ACCOUNT_DEACTIVATED", "This account has been deactivated. Contact your teacher.");
         }
 
+        // Students: one device at a time (PRD FR-AUTH-13). An access token from an older sign-in stops working at
+        // once, not only when it expires.
+        if (user.ActiveSessionFamilyId is { } active
+            && http.User.FindFirstValue(ALNoor.Api.Features.Auth.AccessTokenService.SessionFamilyClaim) != active.ToString())
+        {
+            return Problems.Create(StatusCodes.Status401Unauthorized, ALNoor.Api.Features.Auth.AuthEndpoints.SignedInElsewhereCode,
+                "You signed in on another device, so you were signed out here.");
+        }
+
         var allowsPendingChange = http.GetEndpoint()?.Metadata.GetMetadata<AllowPendingPasswordChangeAttribute>() is not null;
         if (user.MustChangePassword && !allowsPendingChange)
         {

@@ -34,13 +34,13 @@ describe('login', () => {
     expect(fetchMock.mock.calls[1][1].credentials).toBe('omit')
   })
 
-  it('turns problem details into ApiError with code and lockout time', async () => {
-    fetchMock.mockResolvedValueOnce(problem(423, { code: 'ACCOUNT_LOCKED', title: 'Locked', lockoutEndsAt: '2026-11-25T10:15:00Z' }))
+  it('turns problem details into ApiError with code and retry time', async () => {
+    fetchMock.mockResolvedValueOnce(problem(429, { code: 'WAIT_BEFORE_RETRY', title: 'Wait', retryAt: '2026-11-25T10:15:00Z' }))
 
     const error = await login('+919800000001', 'x').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).code).toBe('ACCOUNT_LOCKED')
-    expect((error as ApiError).lockoutEndsAt).toBe('2026-11-25T10:15:00Z')
+    expect((error as ApiError).code).toBe('WAIT_BEFORE_RETRY')
+    expect((error as ApiError).retryAt).toBe('2026-11-25T10:15:00Z')
   })
 
   it('reports an unreachable server as a network error', async () => {
