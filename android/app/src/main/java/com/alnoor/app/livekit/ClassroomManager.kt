@@ -12,6 +12,8 @@ import io.livekit.android.events.collect
 import io.livekit.android.room.Room
 import io.livekit.android.room.participant.ConnectionQuality
 import io.livekit.android.room.participant.Participant
+import io.livekit.android.room.track.CameraPosition
+import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.RemoteTrackPublication
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.VideoTrack
@@ -37,6 +39,8 @@ data class RoomParticipant(
     val isTeacher: Boolean,
     val micOn: Boolean,
     val cameraOn: Boolean,
+    /** Your own front camera is shown mirrored; everyone else (and your back camera) is not. */
+    val mirrored: Boolean = false,
     val speaking: Boolean,
     val quality: ConnectionQuality,
     val video: VideoTrack?,
@@ -65,6 +69,10 @@ data class ClassroomState(
     val participants: List<RoomParticipant> = emptyList(),
     val micOn: Boolean = false,
     val cameraOn: Boolean = false,
+    /** Which camera is used when the camera is on. Front at the start of each class. */
+    val cameraPosition: CameraPosition = CameraPosition.FRONT,
+    /** The device has a front and a back camera, so the switch is offered. */
+    val canSwitchCamera: Boolean = false,
     val audioOnly: Boolean = false,
     val notice: ClassroomNotice? = null,
     val endReason: EndReason? = null,
@@ -109,7 +117,12 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
     suspend fun join(sessionId: String, classTitle: String) {
         if (isActive && _state.value.sessionId == sessionId) return
         if (isActive) leave()
-        _state.value = ClassroomState(status = ClassroomStatus.Joining, sessionId = sessionId, classTitle = classTitle)
+        _state.value = ClassroomState(
+            status = ClassroomStatus.Joining,
+            sessionId = sessionId,
+            classTitle = classTitle,
+            canSwitchCamera = CameraSwitch.deviceHasFrontAndBack(app),
+        )
 
         val info = try {
             api.require { join(sessionId) }
@@ -127,6 +140,8 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
     private suspend fun connect(info: JoinInfo, micOn: Boolean): Boolean {
         val newRoom = LiveKit.create(app, AudioTestSettings().toRoomOptions())
         room = newRoom
+        // After a rejoin the camera is off (rule 4), but turning it on again uses the camera the user chose.
+        newRoom.videoTrackCaptureDefaults = newRoom.videoTrackCaptureDefaults.copy(position = _state.value.cameraPosition)
         _state.update { it.copy(isTeacher = info.role == "Teacher") }
         eventsJob = scope.launch { newRoom.events.collect { onEvent(newRoom, it) } }
         return try {
@@ -209,6 +224,23 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
     fun toggleCamera() = withRoom { r ->
         if (_state.value.audioOnly) return@withRoom
         r.localParticipant.setCameraEnabled(!r.localParticipant.isCameraEnabled)
+        refresh(r)
+    }
+
+    /**
+     * Front ↔ back camera, for teacher and student alike. Switches the running camera without unpublishing it (the
+     * others keep seeing the video). Offered only while the camera is on: turning it off and on again keeps the same
+     * track, so it keeps the chosen camera; a rejoin creates a new track from the room defaults set here.
+     */
+    fun switchCamera() = withRoom { r ->
+        val state = _state.value
+        if (!state.canSwitchCamera || !r.localParticipant.isCameraEnabled) return@withRoom
+        val track = r.localParticipant.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack ?: return@withRoom
+        val next = CameraSwitch.next(state.cameraPosition)
+        track.switchCamera(position = next)
+        val now = track.options.position ?: next // What the SDK actually opened.
+        r.videoTrackCaptureDefaults = r.videoTrackCaptureDefaults.copy(position = now)
+        _state.update { it.copy(cameraPosition = now) }
         refresh(r)
     }
 
@@ -374,6 +406,7 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
                 isTeacher = isTeacher,
                 micOn = p.isMicrophoneEnabled,
                 cameraOn = p.isCameraEnabled,
+                mirrored = CameraSwitch.mirror(p == r.localParticipant, _state.value.cameraPosition),
                 speaking = p.isSpeaking,
                 quality = p.connectionQuality,
                 video = if (audioOnly && p != r.localParticipant) null else camera,

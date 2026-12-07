@@ -1114,3 +1114,10 @@ table.data tbody tr:last-child td {
 .lockout-hint {
   margin: 0;
 }
+
+/* Classroom: "Could not switch the camera" sits on its own line under the controls. */
+.controls .camera-switch-error {
+  flex-basis: 100%;
+  order: 99;
+  margin: 0;
+}

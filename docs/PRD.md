@@ -192,6 +192,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-LIVE-01 | Join requires: logged in, active account, enrolled (or the class teacher), session live, not removed from this session, room not full. | M |
 | FR-LIVE-02 | Max 10 participants including teacher; max 9 students. The teacher always has a reserved slot. | M |
 | FR-LIVE-03 | Mic and camera toggles with large, clear on/off state. Camera off by default. Students join muted (C5). | M |
+| FR-LIVE-03a | While the camera is on, teacher and student can switch between the **front and back camera** ("Use back camera" / "Use front camera") without leaving the class; the video keeps going to the others. Shown only on devices with both cameras (a computer with two webcams gets "Switch camera"). Each class starts with the front camera; your own front camera is shown mirrored, the back camera is not. *(Added by owner request, 2026-12-07.)* | S |
 | FR-LIVE-04 | Participant grid/list shows names, mic state, camera state, speaking indicator, and connection quality (good/poor/lost). | M |
 | FR-LIVE-05 | Teacher can mute a participant's microphone. The student sees "The teacher muted you". | M |
 | FR-LIVE-05a | Teacher can **mute all students** at once with one button (with confirmation). Each student sees "The teacher muted everyone" and can unmute themselves. *(Added by Q14, 2026-11-24.)* | M |

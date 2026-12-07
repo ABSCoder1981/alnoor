@@ -144,7 +144,7 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
             "INVALID_CREDENTIALS" -> UiText(R.string.auth_error_invalid_credentials)
             "ACCOUNT_LOCKED" -> {
                 val until = e.lockoutEndsAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
-                val minutes = until?.let { maxOf(1L, (Duration.between(now, it).toSeconds() + 59) / 60) }
+                val minutes = until?.let { maxOf(1L, (Duration.between(now, it).seconds + 59) / 60) }
                 if (minutes == null) UiText(R.string.auth_error_locked) else UiText(R.plurals.auth_error_locked_minutes_plural, listOf(minutes), quantity = minutes.toInt())
             }
             "ACCOUNT_DEACTIVATED" -> UiText(R.string.auth_error_deactivated)

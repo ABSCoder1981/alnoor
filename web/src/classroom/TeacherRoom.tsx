@@ -17,6 +17,7 @@ import { sessionsApi } from '../api/endpoints'
 import type { Session } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { weakConnectionActions } from './recovery'
+import { CameraSwitch, type SwitchableCamera } from './CameraSwitch'
 import { VideoStage } from './VideoStage'
 
 const stateLabels: Partial<Record<ConnectionState, string>> = {
@@ -33,7 +34,8 @@ type Confirm = { kind: 'end' } | { kind: 'muteAll' } | { kind: 'remove'; userId:
 export function TeacherRoom({ session, onMicChange }: { session: Session; onMicChange?: (on: boolean) => void }) {
   const room = useRoomContext()
   const state = useConnectionState()
-  const { isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant()
+  const { isMicrophoneEnabled, isCameraEnabled, cameraTrack } = useLocalParticipant()
+  const [, setCameraSwitches] = useState(0)
   const [audioOnly, setAudioOnly] = useState(false)
   const [weakNotice, setWeakNotice] = useState<string | null>(null)
   const connected = state === ConnectionState.Connected
@@ -172,6 +174,11 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
             <TrackToggle source={Track.Source.Camera} showIcon disabled={audioOnly || !connected}>
               {isCameraEnabled ? 'Camera on' : 'Camera'}
             </TrackToggle>
+            <CameraSwitch
+              track={isCameraEnabled && !audioOnly ? (cameraTrack?.videoTrack as SwitchableCamera | undefined) : undefined}
+              disabled={!connected}
+              onSwitched={() => setCameraSwitches((n) => n + 1)}
+            />
             <button type="button" className="secondary" aria-pressed={audioOnly} disabled={!connected} onClick={() => setAudioOnly(!audioOnly)}>
               {audioOnly ? 'Audio only: on' : 'Audio only: off'}
             </button>

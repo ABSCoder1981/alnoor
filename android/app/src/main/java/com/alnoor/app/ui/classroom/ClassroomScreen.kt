@@ -72,6 +72,7 @@ import com.alnoor.app.ui.common.ConfirmDialog
 import com.alnoor.app.ui.common.ErrorMessage
 import io.livekit.android.compose.ui.VideoTrackView
 import io.livekit.android.room.participant.ConnectionQuality
+import io.livekit.android.room.track.CameraPosition
 import kotlinx.coroutines.launch
 
 /** Live classroom (PRD 11.2 screens 9–12). The [ClassroomManager] owns the call; this screen only shows it. */
@@ -310,6 +311,13 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
             items(students, key = { it.userId }) { Tile(it, manager, large = false) }
         }
 
+        // Front/back camera (teacher and student), only while the camera is on and the phone has both.
+        if (state.cameraOn && state.canSwitchCamera) {
+            OutlinedButton(onClick = manager::switchCamera, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(if (state.cameraPosition == CameraPosition.FRONT) R.string.classroom_use_back_camera else R.string.classroom_use_front_camera))
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val big = Modifier.weight(1f).heightIn(min = 64.dp)
             FilledTonalButton(onClick = { if (state.micOn || granted(context, Manifest.permission.RECORD_AUDIO)) manager.toggleMic() else micPermission.launch(Manifest.permission.RECORD_AUDIO) }, modifier = big, colors = if (state.micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -404,7 +412,7 @@ private fun Tile(p: RoomParticipant, manager: ClassroomManager, large: Boolean) 
     ) {
         val video = p.video
         if (video != null) {
-            VideoTrackView(videoTrack = video, passedRoom = manager.currentRoom, mirror = p.isLocal, modifier = Modifier.fillMaxSize())
+            VideoTrackView(videoTrack = video, passedRoom = manager.currentRoom, mirror = p.mirrored, modifier = Modifier.fillMaxSize())
         } else {
             Box(
                 Modifier.fillMaxHeight(if (large) 0.5f else 0.6f).aspectRatio(1f).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
