@@ -55,6 +55,35 @@ describe('App authentication flow', () => {
     expect(screen.getByLabelText('Phone number')).toBeTruthy()
   })
 
+  it('lets the teacher show and hide the typed password', async () => {
+    renderApp()
+
+    const input = (await screen.findByLabelText('Password')) as HTMLInputElement
+    await userEvent.type(input, 'Secret-pass 1')
+    expect(input.type).toBe('password')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(input.type).toBe('text')
+    expect(input.value).toBe('Secret-pass 1')
+    expect(screen.getByRole('button', { name: 'Hide password' }).getAttribute('aria-pressed')).toBe('true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(input.type).toBe('password')
+  })
+
+  it('does not show the wrong-password hint when the account is locked', async () => {
+    routes['/api/auth/login'] = () =>
+      json(423, { code: 'ACCOUNT_LOCKED', title: 'x', lockoutEndsAt: new Date(Date.now() + 15 * 60_000).toISOString() })
+    renderApp()
+
+    await userEvent.type(await screen.findByLabelText('Phone number'), '9800000001')
+    await userEvent.type(screen.getByLabelText('Password'), 'any-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Too many failed attempts/)
+    expect(screen.queryByText(/After 5 wrong passwords/)).toBeNull()
+  })
+
   it('keeps the teacher signed in by default, and not when the box is unticked', async () => {
     routes['/api/auth/login'] = () => json(200, { accessToken: 'a', accessTokenExpiresAt: 'x', user: teacher })
     const sentLogin = () => {
@@ -103,6 +132,7 @@ describe('App authentication flow', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('The phone number or password is incorrect.')
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
+    expect(screen.getByText(/After 5 wrong passwords in a row the account is locked for 15 minutes/)).toBeTruthy()
     const body = JSON.parse(fetchMock.mock.calls.find(([url]) => String(url).includes('/api/auth/login'))![1].body)
     expect(body.phoneNumber).toBe('+919800000001')
   })

@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/useAuth'
+import { ApiError } from '../auth/authApi'
 import { loginErrorMessage } from '../auth/messages'
 import { countryCodes, toInternational } from '../auth/phone'
 import { ServerStatus } from '../components/ServerStatus'
@@ -12,6 +13,9 @@ export function LoginPage({ notice }: { notice?: string }) {
   const [keepSignedIn, setKeepSignedIn] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
+  const [wrongPassword, setWrongPassword] = useState(false)
+  const passwordId = useId()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -25,11 +29,14 @@ export function LoginPage({ notice }: { notice?: string }) {
       return
     }
     setError(null)
+    setWrongPassword(false)
     setSubmitting(true)
     try {
       await login(phone, password, keepSignedIn)
     } catch (e) {
       setError(loginErrorMessage(e))
+      // The server never says how many tries are left (that would reveal which numbers have accounts), so state the rule.
+      setWrongPassword(e instanceof ApiError && e.code === 'INVALID_CREDENTIALS')
       setPassword('')
     } finally {
       setSubmitting(false)
@@ -77,16 +84,32 @@ export function LoginPage({ notice }: { notice?: string }) {
               />
             </label>
           </div>
-          <label>
-            Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              maxLength={128}
-            />
-          </label>
+          <div className="password-field">
+            <label htmlFor={passwordId}>Password</label>
+            <div className="password-input">
+              <input
+                id={passwordId}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                maxLength={128}
+              />
+              <button
+                type="button"
+                className="secondary small"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                aria-controls={passwordId}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </div>
           <div className="keep-signed-in">
             <label className="check">
               <input type="checkbox" checked={keepSignedIn} onChange={(e) => setKeepSignedIn(e.target.checked)} aria-describedby="keep-signed-in-hint" />
@@ -99,6 +122,12 @@ export function LoginPage({ notice }: { notice?: string }) {
           {error && (
             <p className="error" role="alert">
               {error}
+            </p>
+          )}
+          {wrongPassword && (
+            <p className="hint lockout-hint">
+              Check each character: capital letters, spaces and numbers all count. After 5 wrong passwords in a row the
+              account is locked for 15 minutes.
             </p>
           )}
           <button type="submit" disabled={submitting}>

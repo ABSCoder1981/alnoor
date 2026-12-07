@@ -1084,3 +1084,33 @@ table.data tbody tr:last-child td {
   margin: 0;
   padding-inline-start: 1.65rem;
 }
+
+/* Sign-in: password with a Show/Hide button, so a phone user can check what was typed. */
+.password-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.password-field > label {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.password-input {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.password-input input {
+  flex: 1;
+}
+
+.password-input button {
+  flex: none;
+  min-width: 4.75rem;
+}
+
+.lockout-hint {
+  margin: 0;
+}
