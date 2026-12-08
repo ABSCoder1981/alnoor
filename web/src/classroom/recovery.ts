@@ -16,7 +16,7 @@ export function nextRejoinDelay(attempt: number, startedAtMs: number, nowMs: num
 }
 
 export type DisconnectOutcome =
-  | { kind: 'ended'; message: string }
+  | { kind: 'ended'; message: string; classEnded: boolean }
   | { kind: 'left' }
   | { kind: 'rejoin' }
 
@@ -25,14 +25,15 @@ export function disconnectOutcome(reason: DisconnectReason | undefined): Disconn
   switch (reason) {
     case DisconnectReason.CLIENT_INITIATED:
       return { kind: 'left' }
+    // classEnded: the class itself is over (ended by the teacher or automatically), shown as a pop-up with End.
     case DisconnectReason.ROOM_DELETED:
-      return { kind: 'ended', message: 'The class has ended.' }
+      return { kind: 'ended', message: 'The class has ended.', classEnded: true }
     case DisconnectReason.PARTICIPANT_REMOVED:
-      return { kind: 'ended', message: 'You were disconnected from the class.' }
+      return { kind: 'ended', message: 'You were disconnected from the class.', classEnded: false }
     case DisconnectReason.DUPLICATE_IDENTITY:
-      return { kind: 'ended', message: 'You joined this class from another tab or device, so this one was closed.' }
+      return { kind: 'ended', message: 'You joined this class from another tab or device, so this one was closed.', classEnded: false }
     case DisconnectReason.ROOM_CLOSED:
-      return { kind: 'ended', message: 'The class has ended.' }
+      return { kind: 'ended', message: 'The class has ended.', classEnded: true }
     default:
       return { kind: 'rejoin' }
   }

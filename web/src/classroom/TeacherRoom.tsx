@@ -18,6 +18,7 @@ import type { Session } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { weakConnectionActions } from './recovery'
 import { CameraSwitch, type SwitchableCamera } from './CameraSwitch'
+import { useScreenWakeLock } from './useScreenWakeLock'
 import { VideoStage } from './VideoStage'
 
 const stateLabels: Partial<Record<ConnectionState, string>> = {
@@ -40,6 +41,8 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
   const [weakNotice, setWeakNotice] = useState<string | null>(null)
   const connected = state === ConnectionState.Connected
   const reconnecting = state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting
+  // The screen stays on for the whole class (owner request 2026-12-08), also on a phone's browser.
+  useScreenWakeLock(state !== ConnectionState.Disconnected)
 
   // Remember the mic state so an app-level rejoin can restore it (PRD 20.3 rule 4).
   // Braces matter: an effect may only return a cleanup function. Returning onMicChange's value (a boolean) made React

@@ -1,8 +1,12 @@
 package com.alnoor.app.ui.classroom
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -17,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -24,11 +30,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -36,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +68,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alnoor.app.R
 import com.alnoor.app.data.auth.ApiException
@@ -70,6 +85,7 @@ import com.alnoor.app.livekit.WeakNotice
 import com.alnoor.app.livekit.RoomParticipant
 import com.alnoor.app.ui.common.ConfirmDialog
 import com.alnoor.app.ui.common.ErrorMessage
+import io.livekit.android.compose.ui.ScaleType
 import io.livekit.android.compose.ui.VideoTrackView
 import io.livekit.android.room.participant.ConnectionQuality
 import io.livekit.android.room.track.CameraPosition
@@ -116,6 +132,14 @@ fun ClassroomScreen(manager: ClassroomManager, sessionId: String, classTitle: St
         } else {
             mic.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    // The screen stays on for the whole class, for teacher and student (owner request 2026-12-08).
+    val view = LocalView.current
+    val keepOn = ClassroomUiRules.keepScreenOn(state.status)
+    DisposableEffect(view, keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
     }
 
     when {
@@ -194,6 +218,18 @@ private fun EndedScreen(state: ClassroomState, onRejoin: () -> Unit, onExit: () 
         Button(onClick = onRejoin, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.classroom_rejoin)) }
     }
     OutlinedButton(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
+
+    // The class was ended (by the teacher, or automatically): say so in a pop-up; End closes the class screen.
+    if (state.endReason == EndReason.ClassEnded) {
+        AlertDialog(
+            onDismissRequest = onExit,
+            title = { Text(stringResource(R.string.classroom_ended_title)) },
+            text = { Text(stringResource(R.string.classroom_ended_body)) },
+            confirmButton = {
+                Button(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_ended_close)) }
+            },
+        )
+    }
 }
 
 /** Status line under the header (PRD 20.1 / 18.3): yellow-tinted, read out by screen readers. */
@@ -247,6 +283,16 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
 
     val teacher = state.participants.firstOrNull { it.isTeacher }
     val students = state.participants.filter { !it.isTeacher }
+    val toggleMic = { if (state.micOn || granted(context, Manifest.permission.RECORD_AUDIO)) manager.toggleMic() else micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+
+    // Full screen for any video (owner request 2026-12-08). Back, or the participant leaving or turning the camera off, returns.
+    var fullscreenId by rememberSaveable { mutableStateOf<String?>(null) }
+    val fullscreen = ClassroomUiRules.fullscreenTarget(state.participants, fullscreenId)
+    LaunchedEffect(fullscreenId, fullscreen) { if (fullscreenId != null && fullscreen == null) fullscreenId = null }
+    if (fullscreen != null) {
+        FullscreenVideo(fullscreen, manager, micOn = state.micOn, onMic = toggleMic, onExit = { fullscreenId = null })
+        return
+    }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -304,11 +350,11 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
 
         // Teacher tile: top ~40% (PRD 11.2 layout). Video when the camera is on, otherwise initials.
         Box(Modifier.fillMaxWidth().weight(0.4f)) {
-            if (teacher != null) Tile(teacher, manager, large = true) else Text(stringResource(R.string.classroom_teacher_not_here), modifier = Modifier.align(Alignment.Center))
+            if (teacher != null) Tile(teacher, manager, large = true, onFullscreen = { fullscreenId = teacher.userId }) else Text(stringResource(R.string.classroom_teacher_not_here), modifier = Modifier.align(Alignment.Center))
         }
 
         LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(students, key = { it.userId }) { Tile(it, manager, large = false) }
+            items(students, key = { it.userId }) { Tile(it, manager, large = false, onFullscreen = { fullscreenId = it.userId }) }
         }
 
         // Front/back camera (teacher and student), only while the camera is on and the phone has both.
@@ -320,7 +366,7 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val big = Modifier.weight(1f).heightIn(min = 64.dp)
-            FilledTonalButton(onClick = { if (state.micOn || granted(context, Manifest.permission.RECORD_AUDIO)) manager.toggleMic() else micPermission.launch(Manifest.permission.RECORD_AUDIO) }, modifier = big, colors = if (state.micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+            FilledTonalButton(onClick = toggleMic, modifier = big, colors = if (state.micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Text(stringResource(if (state.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off))
             }
             FilledTonalButton(
@@ -398,7 +444,7 @@ private fun quality(q: ConnectionQuality): String = when (q) {
 }
 
 @Composable
-private fun Tile(p: RoomParticipant, manager: ClassroomManager, large: Boolean) {
+private fun Tile(p: RoomParticipant, manager: ClassroomManager, large: Boolean, onFullscreen: (() -> Unit)? = null) {
     val ring = if (p.speaking) MaterialTheme.colorScheme.secondary else Color.Transparent
     val description = "${p.name}, ${stringResource(if (p.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off)}"
     Box(
@@ -433,5 +479,72 @@ private fun Tile(p: RoomParticipant, manager: ClassroomManager, large: Boolean) 
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
+        if (video != null && onFullscreen != null) {
+            // 48 dp touch target; the dark circle keeps the icon visible on any picture.
+            IconButton(onClick = onFullscreen, modifier = Modifier.align(Alignment.TopEnd)) {
+                Surface(color = Color.Black.copy(alpha = 0.55f), shape = CircleShape) {
+                    Icon(
+                        painterResource(R.drawable.ic_fullscreen),
+                        contentDescription = stringResource(R.string.classroom_fullscreen, p.name),
+                        tint = Color.White,
+                        modifier = Modifier.padding(4.dp).size(24.dp),
+                    )
+                }
+            }
+        }
     }
+}
+
+/** One video over the whole screen (system bars hidden), with the microphone and a large way back. */
+@Composable
+private fun FullscreenVideo(p: RoomParticipant, manager: ClassroomManager, micOn: Boolean, onMic: () -> Unit, onExit: () -> Unit) {
+    BackHandler(onBack = onExit)
+    HideSystemBars()
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        p.video?.let { video ->
+            // FitInside: the whole picture is visible, also when the phone is turned sideways.
+            VideoTrackView(videoTrack = video, passedRoom = manager.currentRoom, mirror = p.mirrored, scaleType = ScaleType.FitInside, modifier = Modifier.fillMaxSize())
+        }
+        Surface(
+            color = Color.Black.copy(alpha = 0.55f),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(12.dp),
+        ) {
+            Text(p.name + if (p.micOn) "" else " 🔇", color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+        Row(
+            Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilledTonalButton(
+                onClick = onMic,
+                modifier = Modifier.heightIn(min = 56.dp),
+                colors = if (micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) { Text(stringResource(if (micOn) R.string.classroom_mic_on else R.string.classroom_mic_off)) }
+            Button(onClick = onExit, modifier = Modifier.heightIn(min = 56.dp)) {
+                Icon(painterResource(R.drawable.ic_fullscreen_exit), contentDescription = null, modifier = Modifier.size(24.dp))
+                Text(stringResource(R.string.classroom_exit_fullscreen), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+}
+
+/** Hides the status and navigation bars while shown (a swipe brings them back for a moment). */
+@Composable
+private fun HideSystemBars() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

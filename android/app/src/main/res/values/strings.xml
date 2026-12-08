@@ -179,6 +179,9 @@
     <string name="classroom_mic_explain">The microphone is needed so your teacher can hear your recitation.</string>
     <string name="classroom_ended_title">Class ended</string>
     <string name="classroom_ended_body">The class has ended.</string>
+    <string name="classroom_ended_close">End</string>
+    <string name="classroom_fullscreen">Full screen: %1$s</string>
+    <string name="classroom_exit_fullscreen">Exit full screen</string>
     <string name="classroom_removed_body">The teacher removed you from this class. You can join the next one.</string>
     <string name="classroom_left_body">You left the class. You can rejoin while it is live.</string>
     <string name="classroom_duplicate_body">You joined this class on another phone or browser, so this one was closed.</string>

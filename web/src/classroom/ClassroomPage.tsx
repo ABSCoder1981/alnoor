@@ -3,11 +3,12 @@ import { LiveKitRoom, RoomAudioRenderer } from '@livekit/components-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { DisconnectReason } from 'livekit-client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { errorText } from '../api/client'
 import { sessionsApi } from '../api/endpoints'
 import type { JoinInfo } from '../api/types'
 import { ApiError } from '../auth/authApi'
+import { NoticeDialog } from '../components/NoticeDialog'
 import { QueryState } from '../components/QueryState'
 import { buildRoomOptions, defaultAudioSettings } from './audioSettings'
 import { DeviceCheck, type DeviceChoice } from './DeviceCheck'
@@ -19,12 +20,13 @@ type Phase =
   | { kind: 'live'; join: JoinInfo; devices: DeviceChoice; micOn: boolean }
   | { kind: 'rejoining'; devices: DeviceChoice; micOn: boolean; attempt: number; since: number }
   | { kind: 'failed'; devices: DeviceChoice; micOn: boolean }
-  | { kind: 'ended'; message: string }
+  | { kind: 'ended'; message: string; popup?: boolean } // popup: the class ended while we were in it.
   | { kind: 'left' }
 
 /** Teacher live classroom (PRD 11.3 screens 5–7) with the recovery states of PRD 20.1. */
 export function ClassroomPage() {
   const { sessionId = '' } = useParams()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const session = useQuery({ queryKey: ['session', sessionId], queryFn: () => sessionsApi.get(sessionId) })
   const [phase, setPhase] = useState<Phase>({ kind: 'check' })
@@ -54,7 +56,7 @@ export function ClassroomPage() {
           if (cancelled) return
           if (current.status !== 'Live') {
             queryClient.setQueryData(['session', sessionId], current)
-            setPhase({ kind: 'ended', message: 'The class has ended.' })
+            setPhase({ kind: 'ended', message: 'The class has ended.', popup: true })
             return
           }
           const info = await sessionsApi.join(sessionId)
@@ -76,7 +78,7 @@ export function ClassroomPage() {
   function onDisconnected(reason?: DisconnectReason) {
     void queryClient.invalidateQueries({ queryKey: ['classes'] })
     const outcome = disconnectOutcome(reason)
-    if (outcome.kind === 'ended') setPhase({ kind: 'ended', message: outcome.message })
+    if (outcome.kind === 'ended') setPhase({ kind: 'ended', message: outcome.message, popup: outcome.classEnded })
     else if (outcome.kind === 'left') setPhase({ kind: 'left' })
     else if (phase.kind === 'live') setPhase({ kind: 'rejoining', devices: phase.devices, micOn: micOn.current, attempt: 0, since: Date.now() })
   }
@@ -98,6 +100,15 @@ export function ClassroomPage() {
               </Link>
               <Link to={`/classes/${session.data.classId}`}>Back to class</Link>
             </div>
+            {/* Owner request 2026-12-08: a pop-up with an End button when the class ends. */}
+            <NoticeDialog
+              open={phase.kind === 'ended' && phase.popup === true}
+              title="Class ended"
+              buttonLabel="End"
+              onClose={() => void navigate(`/classes/${session.data?.classId ?? ''}`)}
+            >
+              <p>The class has ended.</p>
+            </NoticeDialog>
           </section>
         ) : phase.kind === 'left' ? (
           <section className="card" role="status">

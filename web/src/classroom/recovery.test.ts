@@ -27,6 +27,11 @@ describe('disconnect reasons', () => {
     expect(disconnectOutcome(DisconnectReason.ROOM_DELETED).kind).toBe('ended')
     expect(disconnectOutcome(DisconnectReason.PARTICIPANT_REMOVED).kind).toBe('ended')
     expect(disconnectOutcome(DisconnectReason.DUPLICATE_IDENTITY).kind).toBe('ended')
+    // Only a class that is over gets the "Class ended" pop-up with End.
+    expect(disconnectOutcome(DisconnectReason.ROOM_DELETED)).toMatchObject({ classEnded: true })
+    expect(disconnectOutcome(DisconnectReason.ROOM_CLOSED)).toMatchObject({ classEnded: true })
+    expect(disconnectOutcome(DisconnectReason.PARTICIPANT_REMOVED)).toMatchObject({ classEnded: false })
+    expect(disconnectOutcome(DisconnectReason.DUPLICATE_IDENTITY)).toMatchObject({ classEnded: false })
   })
 
   it('rejoins after network problems', () => {
