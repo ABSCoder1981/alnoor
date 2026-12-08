@@ -397,6 +397,8 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 
 > **Change 2026-12-06 (owner decision):** the teacher web app uses a "glass" visual design: soft pastel background, frosted cards with large rounded corners, pill navigation and buttons, ALNoor green for actions and gold for highlights; layouts adapt from phone width to large monitors. The dashboard shows summary tiles (classes, live now, next class). Full-screen video was added at the owner's request. The Android app keeps its current design for now; restyling it is a later step.
 
+> **Change 2026-12-09 (owner decision):** the Android app (teacher and student) uses the same design as the web app: soft pastel background, white rounded cards, deep green with gold, large pill buttons with icons (every button at least 48 dp; main actions 56–60 dp), a round Back button on every screen, shortcut tiles on the home screen, status pills ("LIVE NOW", Present/Absent) and a glass control bar in the live class (Mic / Camera / Audio only as big icon tiles). On the web app, action links (New class, Back to class, Back to students, Attendance) are buttons; links inside tables and sentences stay links. Design kit: `android/.../ui/common/Design.kt`.
+
 ## 12. System Architecture
 
 ### 12.1 High-level architecture

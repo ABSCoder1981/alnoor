@@ -77,7 +77,7 @@ export function StudentsPage() {
                       </div>
                     </div>
                     <div className="actions">
-                      <Link to={`/students/${s.id}/attendance`}>Attendance</Link>
+                      <Link className="button secondary" to={`/students/${s.id}/attendance`}>Attendance</Link>
                       <button type="button" className="secondary" onClick={() => setEditing(s)}>
                         Edit
                       </button>

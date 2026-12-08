@@ -20,7 +20,7 @@ export function ClassListPage() {
     <section className="card">
       <div className="section-header">
         <h2>Classes</h2>
-        <Link to="/classes/new">New class</Link>
+        <Link className="button small" to="/classes/new">+ New class</Link>
       </div>
       <label className="check">
         <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived classes

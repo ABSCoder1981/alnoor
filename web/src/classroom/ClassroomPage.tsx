@@ -98,7 +98,7 @@ export function ClassroomPage() {
               <Link className="button" to={`/sessions/${sessionId}/attendance`}>
                 See attendance
               </Link>
-              <Link to={`/classes/${session.data.classId}`}>Back to class</Link>
+              <Link className="button secondary" to={`/classes/${session.data.classId}`}>Back to class</Link>
             </div>
             {/* Owner request 2026-12-08: a pop-up with an End button when the class ends. */}
             <NoticeDialog
@@ -118,7 +118,7 @@ export function ClassroomPage() {
               <button type="button" onClick={() => setPhase({ kind: 'check' })}>
                 Rejoin
               </button>
-              <Link to={`/classes/${session.data.classId}`}>Back to class</Link>
+              <Link className="button secondary" to={`/classes/${session.data.classId}`}>Back to class</Link>
             </div>
           </section>
         ) : phase.kind === 'rejoining' ? (
@@ -134,7 +134,7 @@ export function ClassroomPage() {
               <button type="button" onClick={() => setPhase({ kind: 'rejoining', devices: phase.devices, micOn: phase.micOn, attempt: 0, since: Date.now() })}>
                 Retry
               </button>
-              <Link to={`/classes/${session.data.classId}`}>Back to class</Link>
+              <Link className="button secondary" to={`/classes/${session.data.classId}`}>Back to class</Link>
             </div>
           </section>
         ) : phase.kind === 'check' ? (

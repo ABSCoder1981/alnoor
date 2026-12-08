@@ -1,20 +1,16 @@
 package com.alnoor.app.ui.home
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +29,17 @@ import com.alnoor.app.BuildConfig
 import com.alnoor.app.R
 import com.alnoor.app.data.api.ClassSummary
 import com.alnoor.app.data.auth.AuthUser
+import com.alnoor.app.ui.common.ActionTile
+import com.alnoor.app.ui.common.EmptyNote
 import com.alnoor.app.ui.common.ErrorMessage
+import com.alnoor.app.ui.common.GlassCard
+import com.alnoor.app.ui.common.InfoRow
+import com.alnoor.app.ui.common.PrimaryButton
+import com.alnoor.app.ui.common.ScreenColumn
+import com.alnoor.app.ui.common.ScreenHeader
+import com.alnoor.app.ui.common.SecondaryButton
+import com.alnoor.app.ui.common.SectionTitle
+import com.alnoor.app.ui.common.StatusPill
 import com.alnoor.app.ui.common.Formats
 import com.alnoor.app.ui.common.LoadContent
 import kotlinx.coroutines.delay
@@ -64,29 +70,38 @@ fun HomeScreen(
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.home_hello, user.fullName.substringBefore(' ')), style = MaterialTheme.typography.titleMedium)
-
-        if (user.isTeacher) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onNavigate("classes") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_classes)) }
-                OutlinedButton(onClick = { onNavigate("students") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_students)) }
-                OutlinedButton(onClick = { onNavigate("classes/new") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_new_class)) }
-            }
-        }
+    ScreenColumn {
+        ScreenHeader(
+            title = stringResource(R.string.home_hello, user.fullName.substringBefore(' ')),
+            subtitle = stringResource(if (user.isTeacher) R.string.home_role_teacher else R.string.home_role_student),
+        )
 
         actionError?.let { ErrorMessage(it) }
 
-        Text(stringResource(R.string.home_your_classes), style = MaterialTheme.typography.titleLarge)
+        // Shortcuts as big tiles (two per row).
+        val tiles = buildList {
+            if (user.isTeacher) {
+                add(Triple(R.string.nav_classes, R.drawable.ic_school, "classes"))
+                add(Triple(R.string.nav_students, R.drawable.ic_group, "students"))
+                add(Triple(R.string.nav_new_class, R.drawable.ic_add, "classes/new"))
+            } else {
+                add(Triple(R.string.attendance_my, R.drawable.ic_check_circle, "attendance/student/${user.id}?name="))
+            }
+            add(Triple(R.string.home_change_password, R.drawable.ic_lock, "account/password"))
+        }
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (label, icon, route) -> ActionTile(stringResource(label), icon, onClick = { onNavigate(route) }, modifier = Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+
+        SectionTitle(stringResource(R.string.home_your_classes))
         LoadContent(classes, onRetry = { viewModel.load() }) { list ->
             if (list.isEmpty()) {
-                Text(stringResource(if (user.isTeacher) R.string.empty_classes_teacher else R.string.empty_classes_student))
+                EmptyNote(stringResource(if (user.isTeacher) R.string.empty_classes_teacher else R.string.empty_classes_student))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Live classes first.
                 list.sortedWith(compareByDescending<ClassSummary> { it.liveSessionId != null }.thenBy { it.nextOccurrences.firstOrNull() ?: "9999" })
                     .forEach { cls ->
@@ -102,18 +117,10 @@ fun HomeScreen(
             }
         }
 
-        if (!user.isTeacher) {
-            OutlinedButton(onClick = { onNavigate("attendance/student/${user.id}?name=") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.attendance_my))
-            }
-        }
-        OutlinedButton(onClick = { onNavigate("account/password") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.home_change_password))
-        }
         if (BuildConfig.DEBUG) {
             TextButton(onClick = { onNavigate("dev/livekit") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.home_livekit_test)) }
         }
-        Button(onClick = onSignOut, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.home_sign_out)) }
+        SecondaryButton(stringResource(R.string.home_sign_out), onClick = onSignOut, icon = R.drawable.ic_logout, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -127,28 +134,31 @@ private fun ClassCard(
     onStart: () -> Unit,
 ) {
     val live = cls.liveSessionId
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        border = if (live != null) BorderStroke(2.dp, MaterialTheme.colorScheme.error) else null,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(cls.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (live != null) {
-                Text(stringResource(R.string.home_live_banner, cls.title), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-            } else {
-                Text(cls.nextOccurrences.firstOrNull()?.let { stringResource(R.string.home_next, Formats.localDateTime(it)) } ?: stringResource(R.string.home_no_schedule))
-            }
-            if (isTeacher) Text(pluralStringResource(R.plurals.students_count, cls.studentCount, cls.studentCount))
-
-            when {
-                live != null -> Button(onClick = { onJoin(live) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                    Text(stringResource(if (isTeacher) R.string.home_return_to_class else R.string.home_join), style = MaterialTheme.typography.titleMedium)
-                }
-                isTeacher -> Button(onClick = onStart, enabled = !starting, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text(stringResource(if (starting) R.string.home_starting else R.string.home_start))
-                }
-                else -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    GlassCard(onClick = onOpen, highlight = if (live != null) MaterialTheme.colorScheme.error else null) {
+        if (live != null) StatusPill(stringResource(R.string.home_live_now), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)
+        Text(cls.title, style = MaterialTheme.typography.titleLarge)
+        if (live == null) {
+            InfoRow(R.drawable.ic_event, cls.nextOccurrences.firstOrNull()?.let { stringResource(R.string.home_next, Formats.localDateTime(it)) } ?: stringResource(R.string.home_no_schedule))
         }
+        if (isTeacher) InfoRow(R.drawable.ic_group, pluralStringResource(R.plurals.students_count, cls.studentCount, cls.studentCount))
+
+        when {
+            live != null -> PrimaryButton(
+                stringResource(if (isTeacher) R.string.home_return_to_class else R.string.home_join),
+                onClick = { onJoin(live) },
+                icon = R.drawable.ic_play,
+                large = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            isTeacher -> PrimaryButton(
+                stringResource(if (starting) R.string.home_starting else R.string.home_start),
+                onClick = onStart,
+                enabled = !starting,
+                icon = R.drawable.ic_play,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            else -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SecondaryButton(stringResource(R.string.home_open_class), onClick = onOpen, icon = R.drawable.ic_chevron_right, modifier = Modifier.fillMaxWidth())
     }
 }

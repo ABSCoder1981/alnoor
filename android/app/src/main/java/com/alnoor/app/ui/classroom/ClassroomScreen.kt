@@ -83,7 +83,11 @@ import com.alnoor.app.livekit.EndReason
 import com.alnoor.app.livekit.Recovery
 import com.alnoor.app.livekit.WeakNotice
 import com.alnoor.app.livekit.RoomParticipant
+import com.alnoor.app.ui.common.Avatar
 import com.alnoor.app.ui.common.ConfirmDialog
+import com.alnoor.app.ui.common.PrimaryButton
+import com.alnoor.app.ui.common.SecondaryButton
+import com.alnoor.app.ui.common.TonalButton
 import com.alnoor.app.ui.common.ErrorMessage
 import io.livekit.android.compose.ui.ScaleType
 import io.livekit.android.compose.ui.VideoTrackView
@@ -147,9 +151,9 @@ fun ClassroomScreen(manager: ClassroomManager, sessionId: String, classTitle: St
         micDenied -> Centered {
             Text(stringResource(R.string.classroom_mic_explain))
             Text(stringResource(R.string.classroom_mic_permission), color = MaterialTheme.colorScheme.error)
-            Button(onClick = { micDenied = false; joinNow() }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.classroom_listen_only)) }
-            OutlinedButton(onClick = { openAppSettings(context) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.open_settings)) }
-            TextButton(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
+            PrimaryButton(stringResource(R.string.classroom_listen_only), onClick = { micDenied = false; joinNow() }, icon = R.drawable.ic_volume_up, large = true)
+            SecondaryButton(stringResource(R.string.open_settings), onClick = { openAppSettings(context) }, icon = R.drawable.ic_mic)
+            SecondaryButton(stringResource(R.string.classroom_back), onClick = onExit, icon = R.drawable.ic_arrow_back)
         }
         state.status == ClassroomStatus.Ended -> EndedScreen(state, onRejoin = {
             manager.reset()
@@ -160,13 +164,13 @@ fun ClassroomScreen(manager: ClassroomManager, sessionId: String, classTitle: St
             CircularProgressIndicator()
             Text(stringResource(R.string.classroom_rejoining_title), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.classroom_rejoining_body, state.rejoinAttempt + 1, Recovery.MAX_ATTEMPTS), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            OutlinedButton(onClick = { manager.leave(); manager.reset(); onExit() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_leave)) }
+            SecondaryButton(stringResource(R.string.classroom_leave), onClick = { manager.leave(); manager.reset(); onExit() }, icon = R.drawable.ic_logout)
         }
         state.status == ClassroomStatus.Failed -> Centered {
             Text(stringResource(R.string.classroom_failed_title), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.classroom_failed_body))
-            Button(onClick = { manager.retry(); ClassroomService.start(context) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.classroom_retry)) }
-            OutlinedButton(onClick = { manager.leave(); manager.reset(); onExit() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
+            PrimaryButton(stringResource(R.string.classroom_retry), onClick = { manager.retry(); ClassroomService.start(context) }, icon = R.drawable.ic_refresh, large = true)
+            SecondaryButton(stringResource(R.string.classroom_back), onClick = { manager.leave(); manager.reset(); onExit() }, icon = R.drawable.ic_arrow_back)
         }
         state.status == ClassroomStatus.Idle || state.status == ClassroomStatus.Joining -> Centered {
             CircularProgressIndicator()
@@ -215,9 +219,9 @@ private fun EndedScreen(state: ClassroomState, onRejoin: () -> Unit, onExit: () 
     if (state.endReason == EndReason.Left ||
         (state.endReason == EndReason.Failed && state.error?.code == ApiException.NETWORK_ERROR)
     ) {
-        Button(onClick = onRejoin, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.classroom_rejoin)) }
+        PrimaryButton(stringResource(R.string.classroom_rejoin), onClick = onRejoin, icon = R.drawable.ic_play, large = true)
     }
-    OutlinedButton(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_back)) }
+    SecondaryButton(stringResource(R.string.classroom_back), onClick = onExit, icon = R.drawable.ic_arrow_back)
 
     // The class was ended (by the teacher, or automatically): say so in a pop-up; End closes the class screen.
     if (state.endReason == EndReason.ClassEnded) {
@@ -226,7 +230,7 @@ private fun EndedScreen(state: ClassroomState, onRejoin: () -> Unit, onExit: () 
             title = { Text(stringResource(R.string.classroom_ended_title)) },
             text = { Text(stringResource(R.string.classroom_ended_body)) },
             confirmButton = {
-                Button(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_ended_close)) }
+                PrimaryButton(stringResource(R.string.classroom_ended_close), onClick = onExit, icon = R.drawable.ic_check_circle)
             },
         )
     }
@@ -359,32 +363,48 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
 
         // Front/back camera (teacher and student), only while the camera is on and the phone has both.
         if (state.cameraOn && state.canSwitchCamera) {
-            OutlinedButton(onClick = manager::switchCamera, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(if (state.cameraPosition == CameraPosition.FRONT) R.string.classroom_use_back_camera else R.string.classroom_use_front_camera))
-            }
+            SecondaryButton(
+                stringResource(if (state.cameraPosition == CameraPosition.FRONT) R.string.classroom_use_back_camera else R.string.classroom_use_front_camera),
+                onClick = manager::switchCamera,
+                icon = R.drawable.ic_videocam,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val big = Modifier.weight(1f).heightIn(min = 64.dp)
-            FilledTonalButton(onClick = toggleMic, modifier = big, colors = if (state.micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Text(stringResource(if (state.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off))
-            }
-            FilledTonalButton(
-                onClick = { if (state.cameraOn || granted(context, Manifest.permission.CAMERA)) manager.toggleCamera() else camera.launch(Manifest.permission.CAMERA) },
-                enabled = !state.audioOnly,
-                modifier = big,
-            ) { Text(stringResource(if (state.cameraOn) R.string.classroom_camera_on else R.string.classroom_camera_off)) }
-            OutlinedButton(onClick = manager::toggleAudioOnly, modifier = big) {
-                Text(stringResource(R.string.classroom_audio_only) + if (state.audioOnly) " ✓" else "")
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val big = Modifier.weight(1f).heightIn(min = 56.dp)
-            OutlinedButton(onClick = { showParticipants = true }, modifier = big) { Text(stringResource(R.string.classroom_participants, state.participants.size)) }
-            OutlinedButton(onClick = manager::leave, modifier = big) { Text(stringResource(R.string.classroom_leave)) }
-            if (state.isTeacher) {
-                Button(onClick = { confirm = Confirm.End }, modifier = big, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                    Text(stringResource(R.string.classroom_end))
+        // Glass control bar: Mic / Camera / Audio only as big icon tiles, then the class actions.
+        Surface(shape = RoundedCornerShape(28.dp), color = Color.White.copy(alpha = 0.9f), shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ControlButton(
+                        icon = R.drawable.ic_mic,
+                        label = stringResource(if (state.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off),
+                        on = state.micOn,
+                        warnWhenOff = true,
+                        onClick = toggleMic,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ControlButton(
+                        icon = R.drawable.ic_videocam,
+                        label = stringResource(if (state.cameraOn) R.string.classroom_camera_on else R.string.classroom_camera_off),
+                        on = state.cameraOn,
+                        enabled = !state.audioOnly,
+                        onClick = { if (state.cameraOn || granted(context, Manifest.permission.CAMERA)) manager.toggleCamera() else camera.launch(Manifest.permission.CAMERA) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ControlButton(
+                        icon = R.drawable.ic_volume_up,
+                        label = stringResource(R.string.classroom_audio_only) + if (state.audioOnly) " ✓" else "",
+                        on = state.audioOnly,
+                        onClick = manager::toggleAudioOnly,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(stringResource(R.string.classroom_participants, state.participants.size), onClick = { showParticipants = true }, icon = R.drawable.ic_group, modifier = Modifier.weight(1f))
+                    SecondaryButton(stringResource(R.string.classroom_leave), onClick = manager::leave, icon = R.drawable.ic_logout, modifier = Modifier.weight(1f))
+                }
+                if (state.isTeacher) {
+                    PrimaryButton(stringResource(R.string.classroom_end), onClick = { confirm = Confirm.End }, icon = R.drawable.ic_stop, danger = true, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -396,12 +416,13 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.classroom_participants, state.participants.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     if (state.isTeacher) {
-                        OutlinedButton(onClick = { confirm = Confirm.MuteAll }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_mute_all)) }
+                        TonalButton(stringResource(R.string.classroom_mute_all), onClick = { confirm = Confirm.MuteAll }, icon = R.drawable.ic_mic)
                     }
                 }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                     items(state.participants, key = { it.userId }) { p ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Avatar(p.name)
                             Column(Modifier.weight(1f)) {
                                 Text(p.name + (if (p.isLocal) " " + stringResource(R.string.classroom_you) else "") + if (p.isTeacher) " · " + stringResource(R.string.classroom_teacher) else "", fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -414,8 +435,8 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
                                 )
                             }
                             if (state.isTeacher && !p.isLocal) {
-                                TextButton(onClick = { run { manager.mute(p.userId) } }, enabled = p.micOn, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.classroom_mute)) }
-                                TextButton(onClick = { confirm = Confirm.Remove(p) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
+                                SecondaryButton(stringResource(R.string.classroom_mute), onClick = { run { manager.mute(p.userId) } }, enabled = p.micOn)
+                                SecondaryButton(stringResource(R.string.remove), onClick = { confirm = Confirm.Remove(p) }, danger = true)
                             }
                         }
                     }
@@ -547,4 +568,30 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/** A big square control: icon above its label. Green when on; red when off for the microphone ([warnWhenOff]). */
+@Composable
+private fun ControlButton(
+    @androidx.annotation.DrawableRes icon: Int,
+    label: String,
+    on: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    warnWhenOff: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val (container, content) = when {
+        !enabled -> colors.surfaceVariant to colors.onSurfaceVariant.copy(alpha = 0.5f)
+        on -> colors.primary to colors.onPrimary
+        warnWhenOff -> colors.errorContainer to colors.onErrorContainer
+        else -> colors.primaryContainer to colors.onPrimaryContainer
+    }
+    Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp), color = container, contentColor = content, modifier = modifier.heightIn(min = 72.dp)) {
+        Column(Modifier.padding(vertical = 10.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
 }

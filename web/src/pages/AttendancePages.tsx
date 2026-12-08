@@ -25,7 +25,7 @@ export function SessionAttendancePage() {
           <>
             <div className="section-header">
               <h2>Attendance – {data.session.classTitle}</h2>
-              <Link to={`/classes/${data.session.classId}`}>Back to class</Link>
+              <Link className="button secondary small" to={`/classes/${data.session.classId}`}>Back to class</Link>
             </div>
             <p className="muted">
               {formatDateTime(data.session.startedAt)}
@@ -140,7 +140,7 @@ export function StudentAttendancePage() {
     <section className="card">
       <div className="section-header">
         <h2>Student attendance</h2>
-        <Link to="/students">Back to students</Link>
+        <Link className="button secondary small" to="/students">Back to students</Link>
       </div>
       <QueryState
         isLoading={history.isLoading}

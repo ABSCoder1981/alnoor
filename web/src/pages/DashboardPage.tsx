@@ -53,7 +53,7 @@ export function DashboardPage() {
       <section className="card">
         <div className="section-header">
           <h2>Your classes</h2>
-          <Link to="/classes/new">New class</Link>
+          <Link className="button small" to="/classes/new">+ New class</Link>
         </div>
         {start.error && (
           <p className="error" role="alert">

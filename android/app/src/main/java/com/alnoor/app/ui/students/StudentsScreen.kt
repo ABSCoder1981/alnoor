@@ -9,12 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -43,7 +45,16 @@ import com.alnoor.app.data.api.StudentStatusRequest
 import com.alnoor.app.data.api.UpdateStudentRequest
 import com.alnoor.app.data.auth.ApiException
 import com.alnoor.app.ui.auth.PhoneInput
+import com.alnoor.app.ui.common.Avatar
 import com.alnoor.app.ui.common.ConfirmDialog
+import com.alnoor.app.ui.common.EmptyNote
+import com.alnoor.app.ui.common.GlassCard
+import com.alnoor.app.ui.common.PrimaryButton
+import com.alnoor.app.ui.common.ScreenColumn
+import com.alnoor.app.ui.common.ScreenHeader
+import com.alnoor.app.ui.common.SecondaryButton
+import com.alnoor.app.ui.common.StatusPill
+import com.alnoor.app.ui.common.TonalButton
 import com.alnoor.app.ui.common.ErrorMessage
 import com.alnoor.app.ui.common.Formats
 import com.alnoor.app.ui.common.Load
@@ -144,41 +155,59 @@ fun StudentsScreen(viewModel: StudentsViewModel, onAttendance: (studentId: Strin
     var query by remember { mutableStateOf(viewModel.search) }
     var dialog by remember { mutableStateOf<StudentDialog?>(null) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.back)) }
-        Text(stringResource(R.string.nav_students), style = MaterialTheme.typography.headlineSmall)
-        Button(onClick = { dialog = StudentDialog.Add }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.students_add)) }
+    ScreenColumn {
+        ScreenHeader(title = stringResource(R.string.nav_students), onBack = onBack)
+        PrimaryButton(stringResource(R.string.students_add), onClick = { dialog = StudentDialog.Add }, icon = R.drawable.ic_person_add, modifier = Modifier.fillMaxWidth())
 
+        // The temporary password, shown once (PRD 10.5): gold card so it stands out.
         shown?.let { s ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.students_temp_title, s.name), fontWeight = FontWeight.SemiBold)
-                    Text(s.password, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace)
-                    Text(stringResource(R.string.students_temp_body))
-                    Button(onClick = viewModel::clearShown, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.done)) }
+            GlassCard(highlight = MaterialTheme.colorScheme.secondary) {
+                Text(stringResource(R.string.students_temp_title, s.name), style = MaterialTheme.typography.titleMedium)
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+                    Text(s.password, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
+                Text(stringResource(R.string.students_temp_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PrimaryButton(stringResource(R.string.done), onClick = viewModel::clearShown, icon = R.drawable.ic_check_circle)
             }
         }
         error?.let { ErrorMessage(it) }
 
-        OutlinedTextField(query, { query = it.take(100); viewModel.load(query) }, label = { Text(stringResource(R.string.students_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            query,
+            { query = it.take(100); viewModel.load(query) },
+            label = { Text(stringResource(R.string.students_search)) },
+            singleLine = true,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         LoadContent(students, onRetry = { viewModel.load() }) { list ->
-            if (list.isEmpty()) Text(stringResource(R.string.students_empty))
-            list.forEach { s ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(s.fullName, fontWeight = FontWeight.SemiBold)
-                        Text(s.phoneNumber, style = MaterialTheme.typography.bodySmall)
-                        if (!s.isActive) Text(stringResource(R.string.students_deactivated), color = MaterialTheme.colorScheme.error)
-                        if (s.mustChangePassword) Text(stringResource(R.string.students_temporary), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onAttendance(s.id, s.fullName) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.attendance_open)) }
-                            OutlinedButton(onClick = { dialog = StudentDialog.Edit(s) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.edit)) }
-                            OutlinedButton(onClick = { dialog = StudentDialog.Reset(s) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.students_reset)) }
-                            OutlinedButton(onClick = { dialog = StudentDialog.Status(s) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(if (s.isActive) R.string.students_deactivate else R.string.students_activate))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (list.isEmpty()) EmptyNote(stringResource(R.string.students_empty))
+                list.forEach { s ->
+                    GlassCard {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Avatar(s.fullName, size = 48.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(s.fullName, style = MaterialTheme.typography.titleMedium)
+                                Text(s.phoneNumber, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                        }
+                        if (!s.isActive || s.mustChangePassword) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!s.isActive) StatusPill(stringResource(R.string.students_deactivated), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                                if (s.mustChangePassword) StatusPill(stringResource(R.string.students_temporary), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TonalButton(stringResource(R.string.attendance_open), onClick = { onAttendance(s.id, s.fullName) }, icon = R.drawable.ic_check_circle)
+                            SecondaryButton(stringResource(R.string.edit), onClick = { dialog = StudentDialog.Edit(s) }, icon = R.drawable.ic_edit)
+                            SecondaryButton(stringResource(R.string.students_reset), onClick = { dialog = StudentDialog.Reset(s) }, icon = R.drawable.ic_lock)
+                            SecondaryButton(
+                                stringResource(if (s.isActive) R.string.students_deactivate else R.string.students_activate),
+                                onClick = { dialog = StudentDialog.Status(s) },
+                                danger = s.isActive,
+                            )
                         }
                     }
                 }
@@ -251,8 +280,8 @@ private fun StudentFormDialog(student: Student?, onDismiss: () -> Unit, onSave: 
                     else -> null
                 }
                 if (error == null) onSave(name, phone)
-            }) { Text(stringResource(R.string.save)) }
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } },
     )
 }

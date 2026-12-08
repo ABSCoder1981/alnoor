@@ -287,14 +287,16 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-button.secondary {
+button.secondary,
+a.button.secondary {
   background: rgb(255 255 255 / 80%);
   color: var(--color-primary);
   border-color: rgb(15 81 50 / 28%);
   box-shadow: none;
 }
 
-button.secondary:hover:not(:disabled) {
+button.secondary:hover:not(:disabled),
+a.button.secondary:hover {
   background: var(--color-primary-soft);
   box-shadow: none;
 }
@@ -318,7 +320,8 @@ button.secondary.danger-text:hover:not(:disabled) {
   background: var(--color-error-soft);
 }
 
-button.small {
+button.small,
+a.button.small {
   min-height: 40px;
   padding: 0 0.9rem;
   font-size: 0.9rem;

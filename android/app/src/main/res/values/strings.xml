@@ -77,6 +77,8 @@
     <string name="home_hello">Assalamu alaikum, %1$s</string>
     <string name="home_live_banner">%1$s is live</string>
     <string name="home_return_to_class">Return to class</string>
+    <string name="home_live_now">LIVE NOW</string>
+    <string name="home_open_class">Open class</string>
     <string name="home_your_classes">Your classes</string>
     <string name="home_next">Next: %1$s</string>
     <string name="home_no_schedule">No weekly time set</string>

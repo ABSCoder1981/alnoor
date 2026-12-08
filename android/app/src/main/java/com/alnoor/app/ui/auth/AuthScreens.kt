@@ -51,18 +51,33 @@ import com.alnoor.app.BuildConfig
 import com.alnoor.app.R
 import com.alnoor.app.AppContainer
 import com.alnoor.app.ui.AppNav
+import com.alnoor.app.ui.common.BrandMark
+import com.alnoor.app.ui.common.GlassBackground
+import com.alnoor.app.ui.common.GlassCard
+import com.alnoor.app.ui.common.InfoRow
+import com.alnoor.app.ui.common.PrimaryButton
+import com.alnoor.app.ui.common.ScreenColumn
+import com.alnoor.app.ui.common.ScreenHeader
+import com.alnoor.app.ui.common.SecondaryButton
+import androidx.compose.ui.graphics.Color
 
 /** Root of the app: splash -> login -> (forced password change) -> home (PRD 11.2 screens 1, 2, 2a). */
 @Composable
 fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
     val session by viewModel.session.collectAsStateWithLifecycle()
-    Scaffold { padding ->
+    GlassBackground {
+    Scaffold(containerColor = Color.Transparent) { padding ->
         Box(Modifier.padding(padding).imePadding()) {
             when (val s = session) {
-                SessionState.Loading -> Centered { CircularProgressIndicator() ; Text(stringResource(R.string.loading)) }
+                SessionState.Loading -> Centered {
+                    BrandMark(size = 72.dp)
+                    CircularProgressIndicator()
+                    Text(stringResource(R.string.loading))
+                }
                 is SessionState.Offline -> Centered {
-                    ErrorText(s.message)
-                    Button(onClick = viewModel::restore, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.retry)) }
+                    BrandMark(size = 72.dp)
+                    ErrorText(s.message, centered = true)
+                    PrimaryButton(stringResource(R.string.retry), onClick = viewModel::restore, icon = R.drawable.ic_refresh)
                 }
                 is SessionState.SignedOut -> LoginScreen(viewModel, s.notice)
                 is SessionState.SignedIn ->
@@ -70,6 +85,7 @@ fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
                     else AppNav(s.user, container, viewModel)
             }
         }
+    }
     }
 }
 
@@ -90,10 +106,11 @@ private fun text(t: UiText): String {
 }
 
 @Composable
-private fun ErrorText(t: UiText) {
+private fun ErrorText(t: UiText, centered: Boolean = false) {
     Text(
         text(t),
         color = MaterialTheme.colorScheme.error,
+        textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else null,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
@@ -106,12 +123,17 @@ private fun LoginScreen(viewModel: AuthViewModel, notice: UiText?) {
     var countryOpen by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.tagline), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
+        BrandMark(size = 76.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        GlassCard {
+        Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineSmall)
         notice?.let { Text(text(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
         if (BuildConfig.DEBUG) {
@@ -177,13 +199,17 @@ private fun LoginScreen(viewModel: AuthViewModel, notice: UiText?) {
 
         form.error?.let { ErrorText(it) }
 
-        Button(
+        PrimaryButton(
+            stringResource(if (form.submitting) R.string.login_submitting else R.string.login_submit),
             onClick = viewModel::submitLogin,
             enabled = !form.submitting,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) { Text(stringResource(if (form.submitting) R.string.login_submitting else R.string.login_submit)) }
+            large = true,
+            icon = R.drawable.ic_lock,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-        Text(stringResource(R.string.login_forgot), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.login_forgot), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -191,37 +217,42 @@ private fun LoginScreen(viewModel: AuthViewModel, notice: UiText?) {
 internal fun ChangePasswordScreen(viewModel: AuthViewModel, forced: Boolean, onDone: () -> Unit) {
     val form by viewModel.password.collectAsStateWithLifecycle()
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            stringResource(if (forced) R.string.password_forced_title else R.string.password_title),
-            style = MaterialTheme.typography.headlineSmall,
+    ScreenColumn {
+        ScreenHeader(
+            title = stringResource(if (forced) R.string.password_forced_title else R.string.password_title),
+            onBack = if (forced) null else onDone,
         )
-        if (forced) Text(stringResource(R.string.password_forced_body))
-
         if (form.done && !forced) {
-            Text(stringResource(R.string.password_done), color = MaterialTheme.colorScheme.primary)
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.back)) }
-            return@Column
+            GlassCard {
+                InfoRow(R.drawable.ic_check_circle, stringResource(R.string.password_done), color = MaterialTheme.colorScheme.primary)
+                PrimaryButton(stringResource(R.string.back), onClick = onDone, icon = R.drawable.ic_arrow_back, modifier = Modifier.fillMaxWidth())
+            }
+            return@ScreenColumn
         }
+        GlassCard {
+        if (forced) Text(stringResource(R.string.password_forced_body))
 
         PasswordField(form.current, R.string.password_current) { v -> viewModel.updatePassword { it.copy(current = v) } }
         PasswordField(form.new, R.string.password_new, AuthViewModel.MIN_PASSWORD) { v -> viewModel.updatePassword { it.copy(new = v) } }
         PasswordField(form.repeat, R.string.password_repeat) { v -> viewModel.updatePassword { it.copy(repeat = v) } }
         form.error?.let { ErrorText(it) }
 
-        Button(
+        PrimaryButton(
+            stringResource(if (form.submitting) R.string.password_saving else R.string.password_save),
             onClick = viewModel::submitPasswordChange,
             enabled = !form.submitting,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) { Text(stringResource(if (form.submitting) R.string.password_saving else R.string.password_save)) }
+            large = true,
+            icon = R.drawable.ic_lock,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        }
 
-        OutlinedButton(
+        SecondaryButton(
+            stringResource(if (forced) R.string.home_sign_out else R.string.back),
             onClick = if (forced) viewModel::logout else onDone,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) { Text(stringResource(if (forced) R.string.home_sign_out else R.string.back)) }
+            icon = if (forced) R.drawable.ic_logout else R.drawable.ic_arrow_back,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

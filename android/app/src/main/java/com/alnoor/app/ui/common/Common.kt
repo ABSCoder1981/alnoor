@@ -52,7 +52,7 @@ fun ErrorMessage(e: ApiException, onRetry: (() -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(errorText(e), color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (onRetry != null) {
-            OutlinedButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.retry)) }
+            SecondaryButton(stringResource(R.string.retry), onClick = onRetry, icon = R.drawable.ic_refresh)
         }
     }
 }
