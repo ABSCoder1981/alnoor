@@ -61,6 +61,8 @@ if (-not $Server) {
     if (-not $Server) { throw 'Server address unknown. Pass -Server <ip>.' }
 }
 if (-not (Test-Path $SshKey)) { throw "SSH key not found: $SshKey" }
+# apksigner is a Java program; use Android Studio's Java when none is set (as build-release-apk.ps1 does).
+if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
 $Target = "ubuntu@$Server"
 $SshOptions = @('-i', $SshKey, '-o', 'StrictHostKeyChecking=accept-new')
 
@@ -68,7 +70,7 @@ $SshOptions = @('-i', $SshKey, '-o', 'StrictHostKeyChecking=accept-new')
 $sdk = (Get-Content (Join-Path $RepoRoot 'android\local.properties') | Where-Object { $_ -like 'sdk.dir=*' }) -replace '^sdk.dir=', '' -replace '\\\\', '\' -replace '\\:', ':'
 $tools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.]', '') } | Select-Object -Last 1
 & (Join-Path $tools.FullName 'apksigner.bat') verify --print-certs $Apk | Select-String 'certificate (DN|SHA-256)'
-if ($LASTEXITCODE -ne 0) { throw 'apksigner says the APK is not correctly signed.' }
+if ($LASTEXITCODE -ne 0) { throw 'apksigner says the APK is not correctly signed (or Java was not found).' }
 
 $badging = & (Join-Path $tools.FullName 'aapt2.exe') dump badging $Apk
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 could not read the APK.' }
