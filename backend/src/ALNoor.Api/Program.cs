@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ALNoor.Api.Features.Admin;
+using ALNoor.Api.Features.AppRelease;
 using ALNoor.Api.Features.Attendance;
 using ALNoor.Api.Features.Auth;
 using ALNoor.Api.Features.Classes;
@@ -90,6 +91,10 @@ builder.Services.AddScoped<AuditLogger>();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<LiveRoomCleanup>();
 
+// --- Android app updates (PRD FR-APP-01) --------------------------------------------
+builder.Services.AddOptions<AppReleaseOptions>().Bind(builder.Configuration.GetSection(AppReleaseOptions.SectionName));
+builder.Services.AddSingleton<AppReleaseStore>();
+
 // --- Attendance, webhooks, automatic end, usage (Phase 5) ------------------------
 builder.Services.AddOptions<SessionsOptions>()
     .Bind(builder.Configuration.GetSection(SessionsOptions.SectionName))
@@ -122,6 +127,13 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
         });
     });
+    // App update check and download: anonymous, so limited per client address. A whole class behind one Wi-Fi fits.
+    options.AddPolicy(AppReleaseEndpoints.LatestRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy(AppReleaseEndpoints.DownloadRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // Webhooks are signature-checked; this only stops floods. LiveKit Cloud sends from many addresses.
     options.AddPolicy(WebhookEndpoints.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -199,6 +211,7 @@ app.MapClassEndpoints();
 app.MapSessionEndpoints();
 app.MapAttendanceEndpoints();
 app.MapUsageEndpoints();
+app.MapAppReleaseEndpoints();
 app.MapWebhookEndpoints();
 
 await app.RunAsync();

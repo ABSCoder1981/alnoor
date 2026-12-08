@@ -163,6 +163,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-AUTH-11 | First teacher account is created by a developer seed command. | M |
 | FR-AUTH-12 | Login is rate-limited. An account is **never locked**: each wrong password shows a friendly warning, and after 5 wrong passwords in a row each further try must wait 1 minute (a correct password resets this). *(Changed by owner decision 2026-12-08: users are not very used to phones and computers; a 15-minute lock was too harsh.)* | M |
 | FR-AUTH-13 | **Students: one device at a time.** A student's newest sign-in wins; every other device is signed out at once and shows "You signed in on another phone, so you were signed out on this one". Teachers may stay signed in on several devices (computer + phone). Students cannot sign in on the web app (`WEB_TEACHERS_ONLY`), so trying it never signs their phone out. *(Added by owner decision 2026-12-08.)* | M |
+| FR-APP-01 | **"Please update."** The Android app asks the server whether a newer version is published (on start and whenever the app is opened again, at most every 30 minutes) and shows a pop-up: version, size, what is new, **Update now** / **Later**. "Update now" downloads the APK from our server, checks its size and SHA-256, and hands it to Android's installer ("Update this app?" screen); the user allows "install unknown apps" for ALNoor once. A version published as *required* (`minVersionCode`) cannot be postponed. Never shown during a live class. The owner publishes with `scripts/publish-apk.ps1`; the server keeps the 2 newest APKs. Android accepts the update only if signed with the same key as the installed app. Apps from before this feature need one manual install. API: `GET /api/app/latest`, `GET /api/app/download` (anonymous). *(Added by owner request, 2026-12-08.)* | M |
 
 ### 7.2 Class management
 
@@ -1301,6 +1302,7 @@ Estimates only — confirm from the LiveKit dashboard after the first classes. *
 | T29 | Teacher never returns | Session auto-ends after timeout |
 | T30 | Brute-force login | 1-minute wait after 5 wrong in a row (429 `WAIT_BEFORE_RETRY`), never a lock; 429 rate limit |
 | T30a | Student signs in on a second phone | First phone is signed out at once with "You signed in on another phone"; a teacher stays signed in on both |
+| T30b | New app version published (FR-APP-01) | Installed app shows "New version available" with size and notes; Later hides it until the app is reopened; Update now downloads, verifies and opens Android's install screen; a damaged download is refused; not shown during a live class; a required version has no Later |
 | T31 | Devices: at least 1 low-end (2–3 GB RAM), 2 mid-range, 1 recent; Android 9–15+; Samsung + Xiaomi/Redmi + one other brand | All above pass on the agreed core set |
 
 ## 25. Acceptance Criteria (pilot release)

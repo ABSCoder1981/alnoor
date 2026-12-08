@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.alnoor.app.ui.auth.AuthRoot
 import com.alnoor.app.ui.auth.AuthViewModel
+import com.alnoor.app.ui.update.UpdateDialogHost
 import com.alnoor.app.ui.theme.ALNoorTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,7 +20,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ALNoorTheme {
-                AuthRoot(authViewModel, (application as ALNoorApplication).container)
+                val container = (application as ALNoorApplication).container
+                AuthRoot(authViewModel, container)
+                UpdateDialogHost(container.updater, container.classroom)
             }
         }
     }

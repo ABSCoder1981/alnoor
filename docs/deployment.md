@@ -123,8 +123,35 @@ then `wrangler login --scopes account:read user:read pages:write`.
 powershell -ExecutionPolicy Bypass -File scripts\build-release-apk.ps1 -ApiBaseUrl https://<API_HOST> -VersionName 1.0.0
 ```
 
-The signed APK is copied to the Desktop. Share it by private link. Each build gets a higher version code (date and
-hour), so it installs over the previous one.
+The signed APK is copied to the Desktop. Each build gets a higher version code (date and hour), so it installs over
+the previous one.
+
+**Giving everyone the new Android version ("Please update", PRD FR-APP-01).** After building, publish the APK to the
+server:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scriptspublish-apk.ps1 -Notes "What changed, in a few plain words."
+```
+
+It checks the APK (signed, the ALNoor app, a release build, newer than the published one), uploads it with a small
+`latest.json` into `/opt/alnoor/app-release/`, downloads it back over HTTPS and compares it byte for byte. Installed
+apps (from the version that has this feature on) ask on start and when opened again: "New version available", with
+**Update now** and **Later**, then download, check and Android's own "Update this app?" screen. Add `-Required` for a
+change old apps cannot work with: the pop-up then has no Later button. A class in progress is never interrupted; the
+pop-up waits until it ends.
+
+- The server shows the update at `GET /api/app/latest` and `GET /api/app/download` (anonymous, rate limited). Only the 2
+  newest APKs are kept. The folder is mounted read-only into the API container.
+- **First time on each phone:** apps older than the version with this feature cannot update themselves. Install it once by
+  hand (the Desktop APK, or open `https://<API_HOST>/api/app/download` on the phone). Afterwards updates arrive by
+  themselves.
+- **Allow once per phone:** Android asks the user to switch on "Allow from this source" for ALNoor (the app opens that
+  screen and explains it). Google Play Protect may add its own warning for apps that are not from the Play Store.
+- Android installs an update only if it is signed with the **same key** as the installed app (`~/ALNoor-release-key`), so
+  keep that key safe. Without it nobody can update the app, only reinstall it.
+- Debug builds never ask (they use another key).
+- **Take back a bad release:** publish the previous APK again with a higher version code (rebuild it; version codes
+  only go up), or delete `/opt/alnoor/app-release/latest.json` on the server to stop offering anything.
 
 ## 8. Backups and restore (PRD 22.3, AC-11)
 

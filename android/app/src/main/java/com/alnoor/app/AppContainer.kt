@@ -3,11 +3,18 @@ package com.alnoor.app
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
 import com.alnoor.app.data.api.AlNoorApi
 import com.alnoor.app.data.auth.AuthRepository
 import com.alnoor.app.data.auth.EncryptedRefreshTokenStore
 import com.alnoor.app.livekit.ClassroomManager
 import com.alnoor.app.livekit.ClassroomService
+import com.alnoor.app.update.AppUpdater
+import com.alnoor.app.update.PackageApkInstaller
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.io.File
 
 /**
  * Manual dependency container (one instance per process). Kept deliberately small; see docs/adr/0002 for why
@@ -34,8 +41,25 @@ class AppContainer(context: Context, application: Application) {
 
     val classroom = ClassroomManager(application, api)
 
+    /** "Please update" (PRD FR-APP-01). Off in debug builds: they are signed with another key than the published APK. */
+    val updater = AppUpdater(
+        baseUrl = { apiBaseUrl },
+        installedVersionCode = installedVersionCode(context),
+        downloadDir = File(context.filesDir, "update"),
+        installer = PackageApkInstaller(context.applicationContext),
+        canInstallPackages = { context.packageManager.canRequestPackageInstalls() },
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        enabled = !BuildConfig.DEBUG,
+    )
+
     private companion object {
         const val KEY_API_URL = "api_base_url"
+
+        /** If the version cannot be read, report the highest possible one so that no update is ever offered. */
+        @Suppress("DEPRECATION")
+        fun installedVersionCode(context: Context): Long = runCatching {
+            PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
+        }.getOrDefault(Long.MAX_VALUE)
     }
 }
 

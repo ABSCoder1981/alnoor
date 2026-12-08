@@ -5,6 +5,7 @@
 #   /opt/alnoor/current              link to the release that is running
 #   /opt/alnoor/state/               current tag and deploy history
 #   /opt/alnoor/backups/             encrypted database backups
+#   /opt/alnoor/app-release/         the published Android app: latest.json + APK (put there by scripts/publish-apk.ps1)
 #   /opt/alnoor/backup-cert.pem      PUBLIC certificate backups are encrypted to (the private key stays on the owner's PC)
 set -euo pipefail
 
@@ -23,7 +24,9 @@ current_tag() { cat "$STATE/current-tag" 2>/dev/null || true; }
 # docker compose for the ALNoor stack. Uses the release in $RELEASE_DIR if set, else the running one.
 compose() {
   local dir="${RELEASE_DIR:-$ALNOOR_HOME/current}"
-  ALNOOR_TAG="${ALNOOR_TAG:-$(current_tag)}" \
+  # Created here, as the deploying user, so the PC can upload the app into it with scp (Docker would make it root-owned).
+  mkdir -p "$ALNOOR_HOME/app-release"
+  APP_RELEASE_DIR="$ALNOOR_HOME/app-release" ALNOOR_TAG="${ALNOOR_TAG:-$(current_tag)}" \
     docker compose -p alnoor --env-file "$ENV_FILE" -f "$dir/deploy/compose.yml" "$@"
 }
 

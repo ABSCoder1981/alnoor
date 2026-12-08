@@ -82,6 +82,24 @@ code=$(api -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
 [ "$code" = 401 ] || fail "wrong password returned $code"
 docker logs alnoor-api-1 2>&1 | grep -q "$PASSWORD" && fail "password found in logs"
 
+step "Published Android app: the update check and the download work through Caddy (what scripts/publish-apk.ps1 puts there)"
+code=$(api -o /dev/null -w '%{http_code}' https://localhost/api/app/latest)
+[ "$code" = 404 ] || fail "update check before any release returned $code"
+head -c 200000 /dev/urandom > "$WORK/fake.apk"
+apk_sha="$(sha256sum "$WORK/fake.apk" | cut -d' ' -f1)"
+cp "$WORK/fake.apk" "$ALNOOR_HOME/app-release/alnoor-26120900.apk"
+printf '{"versionCode":26120900,"versionName":"1.0.3","minVersionCode":0,"file":"alnoor-26120900.apk","sha256":"%s","releaseNotes":"Test"}' "$apk_sha" \
+  > "$ALNOOR_HOME/app-release/latest.json"
+chmod 644 "$ALNOOR_HOME"/app-release/*
+code=$(api -o "$WORK/latest.json" -w '%{http_code}' https://localhost/api/app/latest)
+[ "$code" = 200 ] || fail "update check returned $code"
+grep -q "\"sha256\":\"$apk_sha\"" "$WORK/latest.json" || fail "update check does not describe the release: $(cat "$WORK/latest.json")"
+code=$(api -o "$WORK/downloaded.apk" -w '%{http_code}' https://localhost/api/app/download)
+[ "$code" = 200 ] || fail "download returned $code"
+cmp "$WORK/fake.apk" "$WORK/downloaded.apk" || fail "downloaded file differs from the published one"
+docker inspect alnoor-api-1 --format '{{range .Mounts}}{{.Destination}} rw={{.RW}}{{"\n"}}{{end}}' | grep -qx '/app-release rw=false' \
+  || fail "the API can write to the published app folder"
+
 step "Without a backup certificate, backups are off and nothing fails (owner decision 2026-11-30)"
 mv "$ALNOOR_HOME/backup-cert.pem" "$WORK/cert-aside.pem"
 logged bash "$ALNOOR_HOME/current/deploy/server/backup.sh" daily

@@ -52,6 +52,11 @@ services:
       Cors__AllowedOrigins__0: ${WEB_ORIGIN:?Set WEB_ORIGIN}
       # Trust X-Forwarded-For only from Caddy's network (see the "web" network below).
       ReverseProxy__KnownNetworks__0: 172.30.0.0/24
+      # The published Android app (latest.json + APK); see volumes below and scripts/publish-apk.ps1.
+      AppRelease__Directory: /app-release
+    # Read-only: the API only serves the app that scripts/publish-apk.ps1 put there; it cannot change it.
+    volumes:
+      - ${APP_RELEASE_DIR:?APP_RELEASE_DIR is set by deploy/server/common.sh}:/app-release:ro
     # "web" for Caddy and outgoing calls to LiveKit Cloud, "db" for PostgreSQL.
     networks: [web, db]
     read_only: true

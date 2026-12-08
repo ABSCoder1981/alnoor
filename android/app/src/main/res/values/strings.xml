@@ -219,4 +219,28 @@
     <string name="notification_channel_classroom">Live class</string>
     <string name="notification_class_title">%1$s – class in progress</string>
     <string name="notification_class_text">Tap to return to the class</string>
+
+    <!-- "Please update" (PRD FR-APP-01) -->
+    <string name="update_available_title">New version available</string>
+    <string name="update_available_body">A new version of ALNoor (%1$s) is ready. Please update so that everything keeps working.</string>
+    <string name="update_required_body">A new version of ALNoor (%1$s) is needed. Please update to keep using the app.</string>
+    <string name="update_size">Download size: %1$d MB.</string>
+    <string name="update_whats_new">What is new:</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_try_again">Try again</string>
+    <string name="update_permission_title">Allow the update</string>
+    <string name="update_permission_body">Your phone asks for your permission once. Tap Open settings, switch on \"Allow from this source\", then press the Back button to return here.</string>
+    <string name="update_open_settings">Open settings</string>
+    <string name="update_downloading_title">Downloading the update</string>
+    <string name="update_downloading_body">%1$d%% of %2$d MB. Please keep the app open.</string>
+    <string name="update_installing_title">Almost done</string>
+    <string name="update_installing_body">Tap Update on the next screen. ALNoor closes while it updates. Open it again afterwards.</string>
+    <string name="update_failed_title">The update did not finish</string>
+    <string name="update_failed_network">The download stopped. Check your internet connection and try again.</string>
+    <string name="update_failed_corrupt">The downloaded file was damaged. Please try again.</string>
+    <string name="update_failed_space">There is not enough free space on your phone. Delete some photos or videos, then try again.</string>
+    <string name="update_failed_blocked">Your phone blocked the installation. Try again later, or ask your teacher for help.</string>
+    <string name="update_failed_install">The update could not be installed. Please try again, or ask your teacher for help.</string>
 </resources>
