@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark green of the app icon picture; fills the launcher shape around it. -->
+    <color name="ic_launcher_background">#003824</color>
+</resources>
