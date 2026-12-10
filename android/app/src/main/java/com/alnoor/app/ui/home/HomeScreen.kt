@@ -35,7 +35,7 @@ import com.alnoor.app.ui.common.EmptyNote
 import com.alnoor.app.ui.common.ErrorMessage
 import com.alnoor.app.ui.common.GlassCard
 import com.alnoor.app.ui.common.HeroCard
-import com.alnoor.app.ui.common.LightButton
+import com.alnoor.app.ui.common.GoldButton
 import com.alnoor.app.ui.common.OnDarkOutlinedButton
 import com.alnoor.app.ui.common.InfoRow
 import com.alnoor.app.ui.common.PrimaryButton
@@ -173,7 +173,7 @@ private fun ClassCard(
     }
 }
 
-/** The first class (live, else the next one) as the navy hero card of the theme. */
+/** The first class (live, else the next one) as the emerald hero card. */
 @Composable
 private fun HeroClassCard(
     cls: ClassSummary,
@@ -197,8 +197,8 @@ private fun HeroClassCard(
         }
         if (isTeacher) InfoRow(R.drawable.ic_group, pluralStringResource(R.plurals.students_count, cls.studentCount, cls.studentCount), color = soft)
         when {
-            live != null -> LightButton(stringResource(if (isTeacher) R.string.home_return_to_class else R.string.home_join), onClick = { onJoin(live) }, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
-            isTeacher -> LightButton(stringResource(if (starting) R.string.home_starting else R.string.home_start), onClick = onStart, enabled = !starting, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
+            live != null -> GoldButton(stringResource(if (isTeacher) R.string.home_return_to_class else R.string.home_join), onClick = { onJoin(live) }, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
+            isTeacher -> GoldButton(stringResource(if (starting) R.string.home_starting else R.string.home_start), onClick = onStart, enabled = !starting, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
             else -> Text(stringResource(R.string.home_waiting), color = soft)
         }
         OnDarkOutlinedButton(stringResource(R.string.home_open_class), onClick = onOpen, icon = R.drawable.ic_chevron_right, modifier = Modifier.fillMaxWidth())

@@ -1,5 +1,5 @@
 <#
-  Makes the ALNoor app icons (Android launcher + web favicons) from docs/brand/alnoor-icon-source.png (owner image, 2026-12-10).
+  Makes the ALNoor app icons and in-app logo (Android + web) from docs/brand/alnoor-icon-source.png (owner image, 2026-12-10).
   Usage (Windows PowerShell): powershell -ExecutionPolicy Bypass -File scripts\make-icons.ps1
 #>
 param([string]$Repo = (Split-Path $PSScriptRoot -Parent), [string]$Source = (Join-Path (Split-Path $PSScriptRoot -Parent) "docs\brand\alnoor-icon-source.png"))
@@ -77,5 +77,8 @@ $pub = Join-Path $Repo 'web\public'
 [IconTool]::Save($clean, 32, 1.0, $null, "$pub\favicon-32.png")
 [IconTool]::Save($clean, 180, 1.0, $null, "$pub\apple-touch-icon.png")
 [IconTool]::Save($clean, 192, 1.0, $null, "$pub\icon-192.png")
+# In-app logo (sign-in screen and headers) for the web app and the Android app.
+[IconTool]::Save($clean, 320, 1.0, $null, "$pub\logo.png")
+[IconTool]::Save($clean, 480, 1.0, $null, (Join-Path $res "drawable-nodpi\alnoor_logo.png"))
 
 "done"

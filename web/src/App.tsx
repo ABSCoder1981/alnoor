@@ -36,7 +36,7 @@ function App() {
     <main className="shell">
       <header className="app-header">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">ن</span>
+          <img className="brand-mark" src="/logo.png" alt="" width={48} height={48} />
           <div>
             <h1>ALNoor</h1>
             <p className="subtitle">Signed in as {user.fullName}</p>

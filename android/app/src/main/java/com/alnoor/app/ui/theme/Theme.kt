@@ -11,39 +11,40 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// ALNoor palette (owner decision 2026-12-10): navy and steel blue on a soft grey-blue background with white cards.
-// Gold stays for the "ن" brand mark and highlight notes. The teacher web app (web/src/index.css) uses the same colours.
-val Navy = Color(0xFF1F3B63)
-val DeepNavy = Color(0xFF152B4B)
-val SteelBlue = Color(0xFF4A6FA5)
-val SoftBlue = Color(0xFFDDE6F3)
+// ALNoor palette (owner decision 2026-12-10, second change that day): the colours of the app icon – emerald green and
+// gold on a soft sage background with white cards.
+// The teacher web app (web/src/index.css) uses the same colours.
+val Emerald = Color(0xFF0B5D45)
+val DeepEmerald = Color(0xFF003824)
+val Jade = Color(0xFF1C7A5A)
+val SoftGreen = Color(0xFFDCEFE5)
 val SubtleGold = Color(0xFFC9A227)
 val SoftGold = Color(0xFFFBF3DA)
-val Ink = Color(0xFF17223A)
-val Muted = Color(0xFF556178)
-val Mist = Color(0xFFEEF1F6)
+val Ink = Color(0xFF14231C)
+val Muted = Color(0xFF52625A)
+val Sage = Color(0xFFF3F5EF)
 val ErrorRed = Color(0xFFB3261E)
 val SoftRed = Color(0xFFFCE4E2)
 
 private val LightColors = lightColorScheme(
-    primary = Navy,
+    primary = Emerald,
     onPrimary = Color.White,
-    primaryContainer = SoftBlue,
-    onPrimaryContainer = DeepNavy,
-    secondary = SteelBlue,
-    onSecondary = Color.White,
+    primaryContainer = SoftGreen,
+    onPrimaryContainer = DeepEmerald,
+    secondary = SubtleGold,
+    onSecondary = Color(0xFF2B2200),
     secondaryContainer = SoftGold,
     onSecondaryContainer = Color(0xFF4A3B00),
     tertiaryContainer = SoftGold,
     onTertiaryContainer = Color(0xFF4A3B00),
-    background = Mist,
+    background = Sage,
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFE9EEF5),
+    surfaceVariant = Color(0xFFE8EFE9),
     onSurfaceVariant = Muted,
-    outline = Color(0xFFC5CFDD),
-    outlineVariant = Color(0xFFE1E6EE),
+    outline = Color(0xFFC3D2C8),
+    outlineVariant = Color(0xFFE0E8E2),
     error = ErrorRed,
     onError = Color.White,
     errorContainer = SoftRed,

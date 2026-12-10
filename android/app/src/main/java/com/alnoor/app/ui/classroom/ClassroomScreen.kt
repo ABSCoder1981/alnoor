@@ -94,9 +94,9 @@ import com.alnoor.app.ui.common.PrimaryButton
 import com.alnoor.app.ui.common.SecondaryButton
 import com.alnoor.app.ui.common.TonalButton
 import com.alnoor.app.ui.common.ErrorMessage
-import com.alnoor.app.ui.common.LightButton
-import com.alnoor.app.ui.theme.DeepNavy
-import com.alnoor.app.ui.theme.Navy
+import com.alnoor.app.ui.common.GoldButton
+import com.alnoor.app.ui.theme.DeepEmerald
+import com.alnoor.app.ui.theme.SubtleGold
 import io.livekit.android.compose.ui.RendererType
 import io.livekit.android.compose.ui.ScaleType
 import io.livekit.android.compose.ui.VideoTrackView
@@ -389,10 +389,10 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
         }
     }
 
-        // Floating navy control bar: one row of round buttons, the same for teacher and student.
+        // Floating dark green control bar: one row of round buttons, the same for teacher and student.
         Surface(
             shape = RoundedCornerShape(32.dp),
-            color = DeepNavy,
+            color = DeepEmerald,
             contentColor = Color.White,
             shadowElevation = 8.dp,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
@@ -563,7 +563,7 @@ private fun FullscreenVideo(p: RoomParticipant, manager: ClassroomManager, micOn
                 onClick = onMic,
                 modifier = Modifier.heightIn(min = 56.dp),
                 colors = if (micOn) {
-                    ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy)
+                    ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepEmerald)
                 } else {
                     ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
                 },
@@ -571,7 +571,7 @@ private fun FullscreenVideo(p: RoomParticipant, manager: ClassroomManager, micOn
                 Icon(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(22.dp))
                 Text(stringResource(if (micOn) R.string.classroom_mic_on else R.string.classroom_mic_off), modifier = Modifier.padding(start = 8.dp))
             }
-            LightButton(stringResource(R.string.classroom_exit_fullscreen), onClick = onExit, icon = R.drawable.ic_fullscreen_exit)
+            GoldButton(stringResource(R.string.classroom_exit_fullscreen), onClick = onExit, icon = R.drawable.ic_fullscreen_exit)
         }
     }
 }
@@ -601,7 +601,7 @@ private val ControlBarSpace = 116.dp
 private enum class BarStyle { On, Off, Warn }
 
 /**
- * One button of the floating control bar: a round icon with a short label below. White when on, see-through when off,
+ * One button of the floating control bar: a round icon with a short label below. Gold when on, see-through when off,
  * red for "microphone off" and Leave. [description] is the full state read by TalkBack ("Mic off").
  */
 @Composable
@@ -616,7 +616,7 @@ private fun BarButton(
 ) {
     val (circle, tint) = when {
         !enabled -> Color.White.copy(alpha = 0.08f) to Color.White.copy(alpha = 0.4f)
-        style == BarStyle.On -> Color.White to Navy
+        style == BarStyle.On -> SubtleGold to DeepEmerald
         style == BarStyle.Warn -> MaterialTheme.colorScheme.error to Color.White
         else -> Color.White.copy(alpha = 0.16f) to Color.White
     }

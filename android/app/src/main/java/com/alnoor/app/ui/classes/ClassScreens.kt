@@ -1,13 +1,14 @@
 package com.alnoor.app.ui.classes
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,7 +20,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -145,15 +146,18 @@ fun ClassDetailScreen(
                     }
 
                     GlassCard {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SecondaryButton(stringResource(R.string.edit), onClick = { onEdit(c.id) }, icon = R.drawable.ic_edit)
-                            SecondaryButton(stringResource(R.string.attendance_open), onClick = { onAttendance(c.id) }, icon = R.drawable.ic_check_circle)
-                            SecondaryButton(
-                                stringResource(if (c.isActive) R.string.class_archive else R.string.class_reactivate),
-                                onClick = { archiveOpen = true },
-                                danger = c.isActive,
-                            )
+                        // Two equal buttons side by side, then the risky action on its own full-width row.
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SecondaryButton(stringResource(R.string.edit), onClick = { onEdit(c.id) }, icon = R.drawable.ic_edit, modifier = Modifier.weight(1f))
+                            SecondaryButton(stringResource(R.string.attendance_open), onClick = { onAttendance(c.id) }, icon = R.drawable.ic_check_circle, modifier = Modifier.weight(1f))
                         }
+                        SecondaryButton(
+                            stringResource(if (c.isActive) R.string.class_archive else R.string.class_reactivate),
+                            onClick = { archiveOpen = true },
+                            icon = if (c.isActive) R.drawable.ic_archive else R.drawable.ic_refresh,
+                            danger = c.isActive,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
 
                     if (addOpen) {
@@ -296,7 +300,12 @@ fun ClassEditScreen(viewModel: ClassEditViewModel, isNew: Boolean, onSaved: (Str
                             }
                         }
                     }
-                    IconButton(onClick = { viewModel.update { f -> f.copy(slots = f.slots.filterIndexed { n, _ -> n != i }) } }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    // Round outlined button, flush with the right edge of the fields below.
+                    OutlinedIconButton(
+                        onClick = { viewModel.update { f -> f.copy(slots = f.slots.filterIndexed { n, _ -> n != i }) } },
+                        modifier = Modifier.size(48.dp),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                    ) {
                         Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.remove), tint = MaterialTheme.colorScheme.error)
                     }
                 }

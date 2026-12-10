@@ -70,12 +70,12 @@ fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
         Box(Modifier.padding(padding).imePadding()) {
             when (val s = session) {
                 SessionState.Loading -> Centered {
-                    BrandMark(size = 72.dp)
+                    BrandMark(size = 140.dp)
                     CircularProgressIndicator()
                     Text(stringResource(R.string.loading))
                 }
                 is SessionState.Offline -> Centered {
-                    BrandMark(size = 72.dp)
+                    BrandMark(size = 140.dp)
                     ErrorText(s.message, centered = true)
                     PrimaryButton(stringResource(R.string.retry), onClick = viewModel::restore, icon = R.drawable.ic_refresh)
                 }
@@ -127,11 +127,9 @@ private fun LoginScreen(viewModel: AuthViewModel, notice: UiText?) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BrandMark(size = 76.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        // The logo already shows the name, so only the tagline is written under it.
+        BrandMark(size = 168.dp, description = stringResource(R.string.app_name))
+        Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         GlassCard {
         Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineSmall)
         notice?.let { Text(text(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }

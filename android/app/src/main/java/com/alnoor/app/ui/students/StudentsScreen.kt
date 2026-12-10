@@ -2,6 +2,9 @@ package com.alnoor.app.ui.students
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -200,14 +203,19 @@ fun StudentsScreen(viewModel: StudentsViewModel, onAttendance: (studentId: Strin
                                 if (s.mustChangePassword) StatusPill(stringResource(R.string.students_temporary), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
                             }
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TonalButton(stringResource(R.string.attendance_open), onClick = { onAttendance(s.id, s.fullName) }, icon = R.drawable.ic_check_circle)
-                            SecondaryButton(stringResource(R.string.edit), onClick = { dialog = StudentDialog.Edit(s) }, icon = R.drawable.ic_edit)
-                            SecondaryButton(stringResource(R.string.students_reset), onClick = { dialog = StudentDialog.Reset(s) }, icon = R.drawable.ic_lock)
+                        // A 2 x 2 grid of equal buttons; buttons in a row share one height when a label wraps.
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TonalButton(stringResource(R.string.attendance_open), onClick = { onAttendance(s.id, s.fullName) }, icon = R.drawable.ic_check_circle, modifier = Modifier.weight(1f).fillMaxHeight())
+                            SecondaryButton(stringResource(R.string.edit), onClick = { dialog = StudentDialog.Edit(s) }, icon = R.drawable.ic_edit, modifier = Modifier.weight(1f).fillMaxHeight())
+                        }
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SecondaryButton(stringResource(R.string.students_reset), onClick = { dialog = StudentDialog.Reset(s) }, icon = R.drawable.ic_lock, modifier = Modifier.weight(1f).fillMaxHeight())
                             SecondaryButton(
                                 stringResource(if (s.isActive) R.string.students_deactivate else R.string.students_activate),
                                 onClick = { dialog = StudentDialog.Status(s) },
+                                icon = if (s.isActive) R.drawable.ic_close else R.drawable.ic_check_circle,
                                 danger = s.isActive,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
                     }

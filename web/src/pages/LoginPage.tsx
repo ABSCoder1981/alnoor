@@ -47,10 +47,9 @@ export function LoginPage({ notice }: { notice?: string }) {
   return (
     <main className="shell auth">
       <header className="auth-header">
-        <span className="brand-mark large" aria-hidden="true">
-          ن
-        </span>
-        <h1>ALNoor</h1>
+        {/* The logo already shows the name; the heading stays for screen readers. */}
+        <img className="brand-mark large" src="/logo.png" alt="" width={144} height={144} />
+        <h1 className="visually-hidden">ALNoor</h1>
         <p className="subtitle">Online Quran Classroom – Teacher</p>
       </header>
 

@@ -350,10 +350,10 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 
 | Element | Spec |
 |---|---|
-| Primary colour | Navy `#1F3B63` with steel blue `#4A6FA5` for highlights (changed 2026-12-10, was deep green `#0F5132`) |
-| Accent | Subtle gold, e.g. `#C9A227`, used sparingly (the "ن" brand mark, highlight notes, keyboard focus) |
-| Background | Soft grey-blue `#EEF1F6` with white cards (2026-12-10); dark theme optional later |
-| Error / muted state | Red `#B3261E` for "mic off"/errors; "mic on" is shown as a lit (white) button |
+| Primary colour | Emerald green `#0B5D45` (dark `#003824`), taken from the app icon (2026-12-10) |
+| Accent | Gold `#C9A227`, from the app icon: main button on dark cards, "on" buttons in class, highlight notes, keyboard focus |
+| Background | Soft sage `#F3F5EF` with white cards (2026-12-10); dark theme optional later |
+| Error / muted state | Red `#B3261E` for "mic off"/errors; "mic on" is shown as a lit (gold) button |
 | Typography | System default (Roboto on Android; system-ui on web) for readability; one Arabic-friendly font added only if Arabic UI is chosen (M4) |
 | Decoration | At most one light geometric motif on splash/login; none on the classroom screen |
 | Icons | Material Symbols (mic, mic_off, videocam, videocam_off, call_end, group) with text labels under main controls |
@@ -400,6 +400,8 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 > **Change 2026-12-09 (owner decision):** the Android app (teacher and student) uses the same design as the web app: soft pastel background, white rounded cards, deep green with gold, large pill buttons with icons (every button at least 48 dp; main actions 56–60 dp), a round Back button on every screen, shortcut tiles on the home screen, status pills ("LIVE NOW", Present/Absent) and a glass control bar in the live class (Mic / Camera / Audio only as big icon tiles). On the web app, action links (New class, Back to class, Back to students, Attendance) are buttons; links inside tables and sentences stay links. Design kit: `android/.../ui/common/Design.kt`.
 
 > **Change 2026-12-10 (owner decision):** both apps use a navy theme: soft grey-blue background, white rounded cards with a soft shadow, navy pill buttons, steel-blue highlights, bold screen titles and, on the Android home screen, the first class as a navy "hero" card. In the Android live class all controls sit in one floating navy bar at the bottom (Mic, Camera, Flip camera, Audio only, People, Leave); the teacher's **End class** button is in the top row. The teacher video keeps a fixed share of the screen, so its full-screen button is always in view without scrolling (it was pushed off screen by the taller control area). Videos in the class layout are drawn as part of the layout (TextureView), so they can no longer cover the buttons; full screen still uses the faster SurfaceView.
+
+> **Change 2026-12-10, later the same day (owner decision):** the owner's "AlNoor Quran" picture is the app icon (Android launcher, web favicon and home-screen icon) and the logo inside both apps (sign-in and loading screens, screen headers). Both apps take their colours from it: emerald green with gold instead of navy (the navy note above is replaced for colours; the layout changes stay). Buttons are aligned: groups of buttons sit in equal-width rows (for example 2 × 2 on a student card), and on narrow web screens a row's buttons fill the width. Icons are made by `scripts/make-icons.ps1` from `docs/brand/alnoor-icon-source.png`.
 
 ## 12. System Architecture
 
