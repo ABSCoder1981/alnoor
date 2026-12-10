@@ -11,38 +11,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// ALNoor palette, the same as the teacher web app (web/src/index.css): deep green with gold accents on a soft,
-// light "glass" background (owner decision 2026-12-08: the Android app matches the web design).
-val DeepGreen = Color(0xFF0F5132)
-val DarkGreen = Color(0xFF0B3D26)
-val SoftGreen = Color(0xFFE3F1E8)
+// ALNoor palette (owner decision 2026-12-10): navy and steel blue on a soft grey-blue background with white cards.
+// Gold stays for the "ن" brand mark and highlight notes. The teacher web app (web/src/index.css) uses the same colours.
+val Navy = Color(0xFF1F3B63)
+val DeepNavy = Color(0xFF152B4B)
+val SteelBlue = Color(0xFF4A6FA5)
+val SoftBlue = Color(0xFFDDE6F3)
 val SubtleGold = Color(0xFFC9A227)
 val SoftGold = Color(0xFFFBF3DA)
-val Ink = Color(0xFF16211B)
-val Muted = Color(0xFF55655C)
-val OffWhite = Color(0xFFF4F7F5)
+val Ink = Color(0xFF17223A)
+val Muted = Color(0xFF556178)
+val Mist = Color(0xFFEEF1F6)
 val ErrorRed = Color(0xFFB3261E)
 val SoftRed = Color(0xFFFCE4E2)
 
 private val LightColors = lightColorScheme(
-    primary = DeepGreen,
+    primary = Navy,
     onPrimary = Color.White,
-    primaryContainer = SoftGreen,
-    onPrimaryContainer = DarkGreen,
-    secondary = SubtleGold,
-    onSecondary = Color.Black,
+    primaryContainer = SoftBlue,
+    onPrimaryContainer = DeepNavy,
+    secondary = SteelBlue,
+    onSecondary = Color.White,
     secondaryContainer = SoftGold,
     onSecondaryContainer = Color(0xFF4A3B00),
     tertiaryContainer = SoftGold,
     onTertiaryContainer = Color(0xFF4A3B00),
-    background = OffWhite,
+    background = Mist,
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFEDF2EE),
+    surfaceVariant = Color(0xFFE9EEF5),
     onSurfaceVariant = Muted,
-    outline = Color(0xFFC3D0C8),
-    outlineVariant = Color(0xFFE1E8E3),
+    outline = Color(0xFFC5CFDD),
+    outlineVariant = Color(0xFFE1E6EE),
     error = ErrorRed,
     onError = Color.White,
     errorContainer = SoftRed,
@@ -53,14 +54,15 @@ private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
 private val AppTypography = Typography().run {
     copy(
         headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold),
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+        // Big, bold screen titles, as in the 2026-12-10 theme.
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold, fontSize = 26.sp),
         titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
         titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
         // Button text: a little larger and bolder than the default, easier to read for everyone.

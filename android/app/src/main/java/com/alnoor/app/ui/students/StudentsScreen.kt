@@ -55,6 +55,7 @@ import com.alnoor.app.ui.common.ScreenHeader
 import com.alnoor.app.ui.common.SecondaryButton
 import com.alnoor.app.ui.common.StatusPill
 import com.alnoor.app.ui.common.TonalButton
+import com.alnoor.app.ui.theme.SubtleGold
 import com.alnoor.app.ui.common.ErrorMessage
 import com.alnoor.app.ui.common.Formats
 import com.alnoor.app.ui.common.Load
@@ -161,7 +162,7 @@ fun StudentsScreen(viewModel: StudentsViewModel, onAttendance: (studentId: Strin
 
         // The temporary password, shown once (PRD 10.5): gold card so it stands out.
         shown?.let { s ->
-            GlassCard(highlight = MaterialTheme.colorScheme.secondary) {
+            GlassCard(highlight = SubtleGold) {
                 Text(stringResource(R.string.students_temp_title, s.name), style = MaterialTheme.typography.titleMedium)
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
                     Text(s.password, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))

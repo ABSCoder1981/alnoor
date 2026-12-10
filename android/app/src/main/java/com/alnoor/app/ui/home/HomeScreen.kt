@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,6 +34,9 @@ import com.alnoor.app.ui.common.ActionTile
 import com.alnoor.app.ui.common.EmptyNote
 import com.alnoor.app.ui.common.ErrorMessage
 import com.alnoor.app.ui.common.GlassCard
+import com.alnoor.app.ui.common.HeroCard
+import com.alnoor.app.ui.common.LightButton
+import com.alnoor.app.ui.common.OnDarkOutlinedButton
 import com.alnoor.app.ui.common.InfoRow
 import com.alnoor.app.ui.common.PrimaryButton
 import com.alnoor.app.ui.common.ScreenColumn
@@ -104,9 +108,10 @@ fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Live classes first.
                 list.sortedWith(compareByDescending<ClassSummary> { it.liveSessionId != null }.thenBy { it.nextOccurrences.firstOrNull() ?: "9999" })
-                    .forEach { cls ->
+                    .forEachIndexed { index, cls ->
                         ClassCard(
                             cls = cls,
+                            hero = index == 0,
                             isTeacher = user.isTeacher,
                             starting = starting == cls.id,
                             onOpen = { onOpenClass(cls.id) },
@@ -127,6 +132,7 @@ fun HomeScreen(
 @Composable
 private fun ClassCard(
     cls: ClassSummary,
+    hero: Boolean,
     isTeacher: Boolean,
     starting: Boolean,
     onOpen: () -> Unit,
@@ -134,6 +140,10 @@ private fun ClassCard(
     onStart: () -> Unit,
 ) {
     val live = cls.liveSessionId
+    if (hero) {
+        HeroClassCard(cls, live, isTeacher, starting, onOpen, onJoin, onStart)
+        return
+    }
     GlassCard(onClick = onOpen, highlight = if (live != null) MaterialTheme.colorScheme.error else null) {
         if (live != null) StatusPill(stringResource(R.string.home_live_now), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)
         Text(cls.title, style = MaterialTheme.typography.titleLarge)
@@ -160,5 +170,37 @@ private fun ClassCard(
             else -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         SecondaryButton(stringResource(R.string.home_open_class), onClick = onOpen, icon = R.drawable.ic_chevron_right, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** The first class (live, else the next one) as the navy hero card of the theme. */
+@Composable
+private fun HeroClassCard(
+    cls: ClassSummary,
+    live: String?,
+    isTeacher: Boolean,
+    starting: Boolean,
+    onOpen: () -> Unit,
+    onJoin: (String) -> Unit,
+    onStart: () -> Unit,
+) {
+    val soft = Color.White.copy(alpha = 0.8f)
+    HeroCard(onClick = onOpen) {
+        if (live != null) {
+            StatusPill(stringResource(R.string.home_live_now), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)
+        } else {
+            Text(stringResource(R.string.home_next_class), style = MaterialTheme.typography.labelLarge, color = soft)
+        }
+        Text(cls.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+        if (live == null) {
+            InfoRow(R.drawable.ic_event, cls.nextOccurrences.firstOrNull()?.let { stringResource(R.string.home_next, Formats.localDateTime(it)) } ?: stringResource(R.string.home_no_schedule), color = soft)
+        }
+        if (isTeacher) InfoRow(R.drawable.ic_group, pluralStringResource(R.plurals.students_count, cls.studentCount, cls.studentCount), color = soft)
+        when {
+            live != null -> LightButton(stringResource(if (isTeacher) R.string.home_return_to_class else R.string.home_join), onClick = { onJoin(live) }, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
+            isTeacher -> LightButton(stringResource(if (starting) R.string.home_starting else R.string.home_start), onClick = onStart, enabled = !starting, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
+            else -> Text(stringResource(R.string.home_waiting), color = soft)
+        }
+        OnDarkOutlinedButton(stringResource(R.string.home_open_class), onClick = onOpen, icon = R.drawable.ic_chevron_right, modifier = Modifier.fillMaxWidth())
     }
 }

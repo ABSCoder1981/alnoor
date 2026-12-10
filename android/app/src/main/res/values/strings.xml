@@ -79,6 +79,7 @@
     <string name="home_return_to_class">Return to class</string>
     <string name="home_live_now">LIVE NOW</string>
     <string name="home_open_class">Open class</string>
+    <string name="home_next_class">Your next class</string>
     <string name="home_your_classes">Your classes</string>
     <string name="home_next">Next: %1$s</string>
     <string name="home_no_schedule">No weekly time set</string>
@@ -165,6 +166,12 @@
     <string name="classroom_use_front_camera">Use front camera</string>
     <string name="classroom_participants">Participants (%1$d)</string>
     <string name="classroom_leave">Leave</string>
+    <!-- Short labels under the round buttons of the class control bar; the full state is read aloud by TalkBack. -->
+    <string name="classroom_bar_mic">Mic</string>
+    <string name="classroom_bar_camera">Camera</string>
+    <string name="classroom_bar_flip">Flip</string>
+    <string name="classroom_bar_audio">Audio</string>
+    <string name="classroom_bar_people">People %1$d</string>
     <string name="classroom_end">End class</string>
     <string name="classroom_end_confirm">End the class for everyone?</string>
     <string name="classroom_mute">Mute</string>

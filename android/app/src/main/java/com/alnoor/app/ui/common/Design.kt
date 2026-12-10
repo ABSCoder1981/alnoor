@@ -47,17 +47,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alnoor.app.R
-import com.alnoor.app.ui.theme.DarkGreen
-import com.alnoor.app.ui.theme.DeepGreen
+import com.alnoor.app.ui.theme.DeepNavy
+import com.alnoor.app.ui.theme.Navy
+import com.alnoor.app.ui.theme.SteelBlue
 import com.alnoor.app.ui.theme.SubtleGold
 
 /*
- * ALNoor design kit (owner decision 2026-12-08: the Android app matches the teacher web app's "glass" design).
- * Soft pastel background, white translucent rounded cards, deep green with gold, large pill buttons with icons.
+ * ALNoor design kit. Theme of 2026-12-10 (owner decision): soft grey-blue background, white rounded cards with a soft
+ * shadow, navy pill buttons, steel-blue highlights, a floating navy control bar in class. The web app matches it.
  * Every button is at least 48 dp tall (PRD accessibility), main actions 56–60 dp.
  */
 
-/** The soft pastel background behind every screen. */
+/** The soft grey-blue background behind every screen. */
 @Composable
 fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val base = MaterialTheme.colorScheme.background
@@ -66,10 +67,9 @@ fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
             .fillMaxSize()
             .background(base)
             .drawBehind {
-                val r = size.maxDimension * 0.65f
-                drawRect(Brush.radialGradient(listOf(Color(0x66BFD9F2), Color.Transparent), center = Offset(0f, 0f), radius = r))
-                drawRect(Brush.radialGradient(listOf(Color(0x4DF4C9D6), Color.Transparent), center = Offset(size.width, size.height * 0.15f), radius = r * 0.8f))
-                drawRect(Brush.radialGradient(listOf(Color(0x59BFE3CC), Color.Transparent), center = Offset(size.width * 0.4f, size.height), radius = r))
+                val r = size.maxDimension * 0.7f
+                drawRect(Brush.radialGradient(listOf(Color(0x80D9E3F0), Color.Transparent), center = Offset(0f, 0f), radius = r))
+                drawRect(Brush.radialGradient(listOf(Color(0x66E4E8F1), Color.Transparent), center = Offset(size.width, size.height), radius = r))
             },
         content = content,
     )
@@ -98,11 +98,11 @@ fun GlassCard(
     }
 }
 
-/** The ALNoor mark: "ن" in gold on a green circle (same as the web app). */
+/** The ALNoor mark: "ن" in gold on a navy circle (same as the web app). */
 @Composable
 fun BrandMark(size: Dp = 44.dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(DeepGreen, DarkGreen))),
+        Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(Navy, DeepNavy))),
         contentAlignment = Alignment.Center,
     ) {
         Text("ن", color = SubtleGold, fontWeight = FontWeight.Bold, style = if (size >= 64.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
@@ -156,7 +156,7 @@ private fun ButtonContent(text: String, @DrawableRes icon: Int?) {
     Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** The main action of a card or screen: filled green (or red for [danger]) pill. */
+/** The main action of a card or screen: filled navy (or red for [danger]) pill. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -176,7 +176,7 @@ fun PrimaryButton(
     ) { ButtonContent(text, icon) }
 }
 
-/** A second action: outlined green (or red for [danger]) pill. */
+/** A second action: outlined navy (or red for [danger]) pill. */
 @Composable
 fun SecondaryButton(
     text: String,
@@ -197,7 +197,7 @@ fun SecondaryButton(
     ) { ButtonContent(text, icon) }
 }
 
-/** A soft green pill, for frequent but not main actions. */
+/** A soft blue pill, for frequent but not main actions. */
 @Composable
 fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, enabled: Boolean = true) {
     FilledTonalButton(
@@ -217,7 +217,7 @@ fun StatusPill(text: String, container: Color, content: Color, modifier: Modifie
     }
 }
 
-/** A shortcut on the home screen: icon in a soft green circle beside its label. */
+/** A shortcut on the home screen: icon in a soft blue circle beside its label. */
 @Composable
 fun ActionTile(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     GlassCard(modifier = modifier.heightIn(min = 72.dp), onClick = onClick, contentPadding = 14.dp) {
@@ -239,7 +239,7 @@ fun InfoRow(@DrawableRes icon: Int, text: String, color: Color = MaterialTheme.c
     }
 }
 
-/** The person's initial in a soft green circle. */
+/** The person's initial in a soft blue circle. */
 @Composable
 fun Avatar(name: String, size: Dp = 40.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
@@ -251,4 +251,46 @@ fun Avatar(name: String, size: Dp = 40.dp) {
 @Composable
 fun EmptyNote(text: String) {
     GlassCard { Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/** The navy "hero" card of the theme (white text on a navy gradient), for the most important item on a screen. */
+@Composable
+fun HeroCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    val inner: @Composable () -> Unit = {
+        Column(
+            Modifier.background(Brush.linearGradient(listOf(SteelBlue, Navy, DeepNavy))).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+    }
+    if (onClick != null) {
+        Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, color = Navy, contentColor = Color.White, shadowElevation = 4.dp, content = inner)
+    } else {
+        Surface(modifier = modifier.fillMaxWidth(), shape = shape, color = Navy, contentColor = Color.White, shadowElevation = 4.dp, content = inner)
+    }
+}
+
+/** A white pill with navy text: the main action on a [HeroCard] or the dark class bar. */
+@Composable
+fun LightButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, enabled: Boolean = true) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 56.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy, disabledContainerColor = Color.White.copy(alpha = 0.5f), disabledContentColor = Navy.copy(alpha = 0.7f)),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+    ) { ButtonContent(text, icon) }
+}
+
+/** An outlined white pill, the second action on a [HeroCard]. */
+@Composable
+fun OnDarkOutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+    ) { ButtonContent(text, icon) }
 }

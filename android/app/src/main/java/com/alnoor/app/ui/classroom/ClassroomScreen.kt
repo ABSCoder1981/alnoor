@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,10 +64,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -89,6 +94,10 @@ import com.alnoor.app.ui.common.PrimaryButton
 import com.alnoor.app.ui.common.SecondaryButton
 import com.alnoor.app.ui.common.TonalButton
 import com.alnoor.app.ui.common.ErrorMessage
+import com.alnoor.app.ui.common.LightButton
+import com.alnoor.app.ui.theme.DeepNavy
+import com.alnoor.app.ui.theme.Navy
+import io.livekit.android.compose.ui.RendererType
 import io.livekit.android.compose.ui.ScaleType
 import io.livekit.android.compose.ui.VideoTrackView
 import io.livekit.android.room.participant.ConnectionQuality
@@ -298,17 +307,32 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
         return
     }
 
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The controls float over the bottom of the screen (owner request 2026-12-10): before, the teacher's tall control area
+    // squeezed the video so the full-screen button could only be reached by scrolling. Everything above stays clear of it.
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = ControlBarSpace), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val reconnecting = state.status == ClassroomStatus.Reconnecting
-            Surface(shape = RoundedCornerShape(50), color = if (reconnecting) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary) {
+            Surface(shape = RoundedCornerShape(50), color = if (reconnecting) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primary) {
                 Text(
                     stringResource(if (reconnecting) R.string.classroom_reconnecting else R.string.classroom_connected),
-                    color = if (reconnecting) Color.Black else Color.White, // Black on gold, white on green: both above 4.5:1.
+                    color = if (reconnecting) MaterialTheme.colorScheme.onTertiaryContainer else Color.White, // Both above 4.5:1.
+                    style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            Text(state.classTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(state.classTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (state.isTeacher) {
+                Button(
+                    onClick = { confirm = Confirm.End },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.classroom_end), modifier = Modifier.padding(start = 6.dp))
+                }
+            }
         }
 
         if (state.status == ClassroomStatus.Reconnecting) Banner(stringResource(R.string.classroom_reconnecting_banner))
@@ -352,60 +376,55 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
             }
         }
 
-        // Teacher tile: top ~40% (PRD 11.2 layout). Video when the camera is on, otherwise initials.
-        Box(Modifier.fillMaxWidth().weight(0.4f)) {
+        // Teacher tile on top (PRD 11.2 layout), always a fixed share of the screen so its full-screen button is in view.
+        // Video when the camera is on, otherwise initials.
+        Box(Modifier.fillMaxWidth().weight(if (students.isEmpty()) 1f else 0.55f)) {
             if (teacher != null) Tile(teacher, manager, large = true, onFullscreen = { fullscreenId = teacher.userId }) else Text(stringResource(R.string.classroom_teacher_not_here), modifier = Modifier.align(Alignment.Center))
         }
 
-        LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(students, key = { it.userId }) { Tile(it, manager, large = false, onFullscreen = { fullscreenId = it.userId }) }
+        if (students.isNotEmpty()) {
+            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(0.45f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(students, key = { it.userId }) { Tile(it, manager, large = false, onFullscreen = { fullscreenId = it.userId }) }
+            }
         }
+    }
 
-        // Front/back camera (teacher and student), only while the camera is on and the phone has both.
-        if (state.cameraOn && state.canSwitchCamera) {
-            SecondaryButton(
-                stringResource(if (state.cameraPosition == CameraPosition.FRONT) R.string.classroom_use_back_camera else R.string.classroom_use_front_camera),
-                onClick = manager::switchCamera,
-                icon = R.drawable.ic_videocam,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        // Glass control bar: Mic / Camera / Audio only as big icon tiles, then the class actions.
-        Surface(shape = RoundedCornerShape(28.dp), color = Color.White.copy(alpha = 0.9f), shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ControlButton(
-                        icon = R.drawable.ic_mic,
-                        label = stringResource(if (state.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off),
-                        on = state.micOn,
-                        warnWhenOff = true,
-                        onClick = toggleMic,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ControlButton(
-                        icon = R.drawable.ic_videocam,
-                        label = stringResource(if (state.cameraOn) R.string.classroom_camera_on else R.string.classroom_camera_off),
-                        on = state.cameraOn,
-                        enabled = !state.audioOnly,
-                        onClick = { if (state.cameraOn || granted(context, Manifest.permission.CAMERA)) manager.toggleCamera() else camera.launch(Manifest.permission.CAMERA) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ControlButton(
-                        icon = R.drawable.ic_volume_up,
-                        label = stringResource(R.string.classroom_audio_only) + if (state.audioOnly) " ✓" else "",
-                        on = state.audioOnly,
-                        onClick = manager::toggleAudioOnly,
-                        modifier = Modifier.weight(1f),
+        // Floating navy control bar: one row of round buttons, the same for teacher and student.
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = DeepNavy,
+            contentColor = Color.White,
+            shadowElevation = 8.dp,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+        ) {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                val micText = stringResource(if (state.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off)
+                BarButton(R.drawable.ic_mic, stringResource(R.string.classroom_bar_mic), micText, if (state.micOn) BarStyle.On else BarStyle.Warn, toggleMic, Modifier.weight(1f))
+                val camText = stringResource(if (state.cameraOn) R.string.classroom_camera_on else R.string.classroom_camera_off)
+                BarButton(
+                    R.drawable.ic_videocam, stringResource(R.string.classroom_bar_camera), camText, if (state.cameraOn) BarStyle.On else BarStyle.Off,
+                    onClick = { if (state.cameraOn || granted(context, Manifest.permission.CAMERA)) manager.toggleCamera() else camera.launch(Manifest.permission.CAMERA) },
+                    modifier = Modifier.weight(1f),
+                    enabled = !state.audioOnly,
+                )
+                // Front/back camera (teacher and student), only while the camera is on and the phone has both.
+                if (state.cameraOn && state.canSwitchCamera) {
+                    BarButton(
+                        R.drawable.ic_flip_camera, stringResource(R.string.classroom_bar_flip),
+                        stringResource(if (state.cameraPosition == CameraPosition.FRONT) R.string.classroom_use_back_camera else R.string.classroom_use_front_camera),
+                        BarStyle.Off, manager::switchCamera, Modifier.weight(1f),
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SecondaryButton(stringResource(R.string.classroom_participants, state.participants.size), onClick = { showParticipants = true }, icon = R.drawable.ic_group, modifier = Modifier.weight(1f))
-                    SecondaryButton(stringResource(R.string.classroom_leave), onClick = manager::leave, icon = R.drawable.ic_logout, modifier = Modifier.weight(1f))
-                }
-                if (state.isTeacher) {
-                    PrimaryButton(stringResource(R.string.classroom_end), onClick = { confirm = Confirm.End }, icon = R.drawable.ic_stop, danger = true, modifier = Modifier.fillMaxWidth())
-                }
+                BarButton(
+                    R.drawable.ic_volume_up, stringResource(R.string.classroom_bar_audio),
+                    stringResource(R.string.classroom_audio_only) + if (state.audioOnly) " ✓" else "",
+                    if (state.audioOnly) BarStyle.On else BarStyle.Off, manager::toggleAudioOnly, Modifier.weight(1f),
+                )
+                BarButton(
+                    R.drawable.ic_group, stringResource(R.string.classroom_bar_people, state.participants.size),
+                    stringResource(R.string.classroom_participants, state.participants.size), BarStyle.Off, { showParticipants = true }, Modifier.weight(1f),
+                )
+                BarButton(R.drawable.ic_logout, stringResource(R.string.classroom_leave), stringResource(R.string.classroom_leave), BarStyle.Warn, manager::leave, Modifier.weight(1f))
             }
         }
     }
@@ -472,14 +491,16 @@ private fun Tile(p: RoomParticipant, manager: ClassroomManager, large: Boolean, 
         Modifier
             .then(if (large) Modifier.fillMaxSize() else Modifier.aspectRatio(1f))
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.primaryContainer)
             .border(3.dp, ring, RoundedCornerShape(12.dp))
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         val video = p.video
         if (video != null) {
-            VideoTrackView(videoTrack = video, passedRoom = manager.currentRoom, mirror = p.mirrored, modifier = Modifier.fillMaxSize())
+            // TextureView: drawn inside the layout like any other view, so the video is clipped to its tile and can never
+            // cover the control bar or other buttons (a SurfaceView sits in its own window layer).
+            VideoTrackView(videoTrack = video, passedRoom = manager.currentRoom, mirror = p.mirrored, rendererType = RendererType.Texture, modifier = Modifier.fillMaxSize())
         } else {
             Box(
                 Modifier.fillMaxHeight(if (large) 0.5f else 0.6f).aspectRatio(1f).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
@@ -538,15 +559,19 @@ private fun FullscreenVideo(p: RoomParticipant, manager: ClassroomManager, micOn
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalButton(
+            Button(
                 onClick = onMic,
                 modifier = Modifier.heightIn(min = 56.dp),
-                colors = if (micOn) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-            ) { Text(stringResource(if (micOn) R.string.classroom_mic_on else R.string.classroom_mic_off)) }
-            Button(onClick = onExit, modifier = Modifier.heightIn(min = 56.dp)) {
-                Icon(painterResource(R.drawable.ic_fullscreen_exit), contentDescription = null, modifier = Modifier.size(24.dp))
-                Text(stringResource(R.string.classroom_exit_fullscreen), modifier = Modifier.padding(start = 8.dp))
+                colors = if (micOn) {
+                    ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy)
+                } else {
+                    ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
+                },
+            ) {
+                Icon(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(22.dp))
+                Text(stringResource(if (micOn) R.string.classroom_mic_on else R.string.classroom_mic_off), modifier = Modifier.padding(start = 8.dp))
             }
+            LightButton(stringResource(R.string.classroom_exit_fullscreen), onClick = onExit, icon = R.drawable.ic_fullscreen_exit)
         }
     }
 }
@@ -570,28 +595,51 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** A big square control: icon above its label. Green when on; red when off for the microphone ([warnWhenOff]). */
+/** Height kept free at the bottom of the class screen for the floating control bar. */
+private val ControlBarSpace = 116.dp
+
+private enum class BarStyle { On, Off, Warn }
+
+/**
+ * One button of the floating control bar: a round icon with a short label below. White when on, see-through when off,
+ * red for "microphone off" and Leave. [description] is the full state read by TalkBack ("Mic off").
+ */
 @Composable
-private fun ControlButton(
+private fun BarButton(
     @androidx.annotation.DrawableRes icon: Int,
     label: String,
-    on: Boolean,
+    description: String,
+    style: BarStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    warnWhenOff: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val (container, content) = when {
-        !enabled -> colors.surfaceVariant to colors.onSurfaceVariant.copy(alpha = 0.5f)
-        on -> colors.primary to colors.onPrimary
-        warnWhenOff -> colors.errorContainer to colors.onErrorContainer
-        else -> colors.primaryContainer to colors.onPrimaryContainer
+    val (circle, tint) = when {
+        !enabled -> Color.White.copy(alpha = 0.08f) to Color.White.copy(alpha = 0.4f)
+        style == BarStyle.On -> Color.White to Navy
+        style == BarStyle.Warn -> MaterialTheme.colorScheme.error to Color.White
+        else -> Color.White.copy(alpha = 0.16f) to Color.White
     }
-    Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp), color = container, contentColor = content, modifier = modifier.heightIn(min = 72.dp)) {
-        Column(Modifier.padding(vertical = 10.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = null, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .heightIn(min = 72.dp)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(circle), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
         }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (enabled) Color.White else Color.White.copy(alpha = 0.5f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
