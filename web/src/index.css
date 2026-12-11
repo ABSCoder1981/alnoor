@@ -1158,3 +1158,131 @@ table.data tbody tr:last-child td {
   white-space: nowrap;
   border: 0;
 }
+
+/* --- Confirmation next to its button (End class, owner request 2026-12-11) --- */
+.popover-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.6rem);
+  z-index: 20;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: #fff;
+  box-shadow: var(--shadow-lift);
+  text-align: left;
+}
+
+.popover::after {
+  content: '';
+  position: absolute;
+  right: 2rem;
+  bottom: -0.45rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  background: #fff;
+  border-right: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+  transform: rotate(45deg);
+}
+
+.popover h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.popover p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.92rem;
+}
+
+.popover .dialog-actions {
+  margin-top: 0.9rem;
+}
+
+/* --- Raise hand ------------------------------------------------------------ */
+.participants li.hand-up {
+  background: rgb(201 162 39 / 14%);
+  border-color: rgb(201 162 39 / 45%);
+}
+
+.hand-count {
+  color: #7a5c00;
+  font-weight: 600;
+}
+
+/* --- Comments in class ----------------------------------------------------- */
+.comments {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-line);
+}
+
+.comments h3 {
+  margin: 0;
+}
+
+.comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.comment-list li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 75%);
+  border: 1px solid var(--color-line);
+}
+
+.comment-list li.mine {
+  background: var(--color-primary-soft);
+}
+
+.comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.comment-meta strong {
+  color: var(--color-text);
+}
+
+.comment-meta time {
+  margin-left: auto;
+}
+
+.comment-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.comment-form input {
+  flex: 1;
+  min-width: 0;
+}

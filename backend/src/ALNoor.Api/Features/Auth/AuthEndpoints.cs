@@ -22,9 +22,9 @@ internal static class AuthEndpoints
 
         auth.MapPost("/login", LoginAsync).AllowAnonymous();
         auth.MapPost("/refresh", RefreshAsync).AllowAnonymous();
-        auth.MapPost("/logout", LogoutAsync).RequireAppUser().AllowPendingPasswordChange();
-        auth.MapGet("/me", Me).RequireAppUser().AllowPendingPasswordChange();
-        auth.MapPut("/password", ChangePasswordAsync).RequireAppUser().AllowPendingPasswordChange();
+        auth.MapPost("/logout", LogoutAsync).RequireAppUser();
+        auth.MapGet("/me", Me).RequireAppUser();
+        auth.MapPut("/password", ChangePasswordAsync).RequireAppUser();
         auth.MapPost("/register", RegisterStudentAsync).RequireAppUser(UserRole.Teacher);
 
         return app;

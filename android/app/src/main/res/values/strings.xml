@@ -36,9 +36,9 @@
     <string name="auth_signed_in_elsewhere">You signed in on another phone, so you were signed out on this one. To use ALNoor here again, sign in.</string>
 
     <!-- Change password (PRD 11.2 screen 2a) -->
-    <string name="password_forced_title">Choose a new password</string>
-    <string name="password_forced_body">You signed in with a temporary password. Choose your own password to continue.</string>
     <string name="password_title">Change password</string>
+    <string name="password_show">Show</string>
+    <string name="password_hide">Hide</string>
     <string name="password_current">Current password</string>
     <string name="password_new">New password (at least %d characters)</string>
     <string name="password_repeat">Repeat new password</string>
@@ -172,6 +172,22 @@
     <string name="classroom_bar_flip">Flip</string>
     <string name="classroom_bar_audio">Audio</string>
     <string name="classroom_bar_people">People %1$d</string>
+    <string name="classroom_bar_hand">Hand</string>
+    <string name="classroom_bar_hand_down">Lower</string>
+    <string name="classroom_bar_chat">Chat</string>
+    <string name="classroom_bar_more">More</string>
+    <string name="classroom_raise_hand">Raise hand</string>
+    <string name="classroom_lower_hand">Lower hand</string>
+    <string name="classroom_hand_raised">Hand raised</string>
+    <string name="classroom_hand_notice">✋ %1$s raised a hand</string>
+    <string name="classroom_see">See</string>
+    <string name="classroom_comments">Comments</string>
+    <string name="classroom_comments_unread">Comments, %1$d new</string>
+    <string name="classroom_comments_empty">No comments yet. Write the first one.</string>
+    <string name="classroom_comment_hint">Write a comment…</string>
+    <string name="classroom_send">Send</string>
+    <string name="classroom_more_options">More options</string>
+    <string name="classroom_end_confirm_body">All students are disconnected and see “Class ended”.</string>
     <string name="classroom_end">End class</string>
     <string name="classroom_end_confirm">End the class for everyone?</string>
     <string name="classroom_mute">Mute</string>
@@ -181,6 +197,7 @@
     <string name="classroom_remove_confirm">Remove %1$s? They cannot rejoin this session.</string>
     <string name="classroom_teacher">Teacher</string>
     <string name="classroom_you">(you)</string>
+    <string name="classroom_you_name">You</string>
     <string name="classroom_teacher_not_here">The teacher is not connected.</string>
     <string name="classroom_muted_by_teacher">The teacher muted you. Tap Mic to unmute when asked.</string>
     <string name="classroom_muted_everyone">The teacher muted everyone. Tap Mic to unmute when asked.</string>

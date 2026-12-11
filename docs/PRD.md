@@ -136,7 +136,7 @@ The first deployment is one teacher (the founder's wife) with her existing stude
 
 ### 6.2 Out of scope (V1)
 
-Chat, file sharing, screen sharing, recording (of any kind, including diagnostics), Quran text/content libraries, recitation management, OTP/SMS, public self-registration, push notifications, payments, multi-teacher/multi-organization features, admin dashboard, custom branding, calendar/reminder scheduling, iOS app, student web app.
+Chat beyond in-class comments (comments added 2026-12-11), file sharing, screen sharing, recording (of any kind, including diagnostics), Quran text/content libraries, recitation management, OTP/SMS, public self-registration, push notifications, payments, multi-teacher/multi-organization features, admin dashboard, custom branding, calendar/reminder scheduling, iOS app, student web app.
 
 ### 6.3 One Android app or two?
 
@@ -158,7 +158,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-AUTH-06 | Deactivated users cannot log in, refresh, or get a classroom token; deactivation also revokes their refresh tokens and removes them from any live room. | M |
 | FR-AUTH-07 | Roles: Teacher, Student, Admin (reserved). The role is read from the database on the server for every protected action. | M |
 | FR-AUTH-08 | Teacher creates student accounts (name, phone, temporary password). No public sign-up. | M |
-| FR-AUTH-09 | Teacher resets a student's password to a temporary one; student must change it at next login. | M |
+| FR-AUTH-09 | Teacher resets a student's password to a temporary one. Changing it afterwards is optional (owner decision 2026-12-11; it used to be forced at next login). | M |
 | FR-AUTH-10 | User can change their own password. | M |
 | FR-AUTH-11 | First teacher account is created by a developer seed command. | M |
 | FR-AUTH-12 | Login is rate-limited. An account is **never locked**: each wrong password shows a friendly warning, and after 5 wrong passwords in a row each further try must wait 1 minute (a correct password resets this). *(Changed by owner decision 2026-12-08: users are not very used to phones and computers; a 15-minute lock was too harsh.)* | M |
@@ -210,7 +210,9 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-LIVE-12 | Audio-first mode: user (or app automatically, on poor connection) turns off incoming video to keep audio (§18). | M |
 | FR-LIVE-13 | Audio keeps working when the screen is locked or the app is in the background (Android foreground service, §20.4). | M |
 | FR-LIVE-14 | Speaker/earpiece/Bluetooth/wired headset output selection. | S |
-| FR-LIVE-15 | Screen sharing, chat, data messages and recording are disabled at the token level. | M |
+| FR-LIVE-15 | Screen sharing and recording are disabled at the token level, and clients cannot send data messages or change their own attributes. Raise hand and comments (2026-12-11, FR-LIVE-16/17) go through the API, which checks them and tells the room. | M |
+| FR-LIVE-16 | Raise hand (owner request 2026-12-11): a student raises or lowers their hand; the teacher sees ✋ next to the name (raised hands first), a short notice, and can lower it. Shown to people who join later too (participant attribute set by the API). | S |
+| FR-LIVE-17 | Comments in class (owner request 2026-12-11): teacher and students write short comments (≤ 300 characters, at most 10 a minute per person), seen by everyone in the class. Kept in server memory only while the class is live; not saved. | S |
 
 ### 7.5 Attendance
 
@@ -246,7 +248,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | ID | As a… | I want to… | So that… | Acceptance (summary) |
 |---|---|---|---|---|
 | US-01 | Teacher | log in with my phone number and password | I can manage my classes | Valid credentials → dashboard; wrong → clear error with what to check; after 5 wrong in a row a 1-minute wait (never locked) |
-| US-02 | Teacher | create student accounts | only my students can use the app | Student created with temporary password; must change at first login |
+| US-02 | Teacher | create student accounts | only my students can use the app | Student created with temporary password; changing it is optional (2026-12-11) |
 | US-03 | Teacher | deactivate a student | they lose access immediately | Cannot log in or join; removed from live room |
 | US-04 | Teacher | reset a student's password | they can get back in without OTP | Temporary password works once, then forced change |
 | US-05 | Teacher | create a class with a weekly time | students know when to come | Class visible to enrolled students with next time in local time |
@@ -366,7 +368,7 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 |---|---|---|---|---|
 | 1 | Splash | All | Logo, loading | Checks stored refresh token → dashboard or login |
 | 2 | Login | All | Country code + phone, password, Login button, "Forgot password? Ask your teacher" text | Shows wrong-password, wait and deactivation messages clearly |
-| 2a | Change password | All | Forced after temporary password | — |
+| 2a | Change password | All | Optional, from the home screen (no longer forced after a temporary password, 2026-12-11) | — |
 | 3 | Teacher dashboard | Teacher | Live session banner (if any), today's classes, quick "Start" buttons, links to Classes/Students/Attendance | — |
 | 4 | Student dashboard | Student | Enrolled classes with next time; big "Join" when live | Auto-refresh every 10 s while visible |
 | 5 | Class list | Teacher | Classes with schedule and student count; "New class" | — |
@@ -402,6 +404,8 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 > **Change 2026-12-10 (owner decision):** both apps use a navy theme: soft grey-blue background, white rounded cards with a soft shadow, navy pill buttons, steel-blue highlights, bold screen titles and, on the Android home screen, the first class as a navy "hero" card. In the Android live class all controls sit in one floating navy bar at the bottom (Mic, Camera, Flip camera, Audio only, People, Leave); the teacher's **End class** button is in the top row. The teacher video keeps a fixed share of the screen, so its full-screen button is always in view without scrolling (it was pushed off screen by the taller control area). Videos in the class layout are drawn as part of the layout (TextureView), so they can no longer cover the buttons; full screen still uses the faster SurfaceView.
 
 > **Change 2026-12-10, later the same day (owner decision):** the owner's "AlNoor Quran" picture is the app icon (Android launcher, web favicon and home-screen icon) and the logo inside both apps (sign-in and loading screens, screen headers). Both apps take their colours from it: emerald green with gold instead of navy (the navy note above is replaced for colours; the layout changes stay). Buttons are aligned: groups of buttons sit in equal-width rows (for example 2 × 2 on a student card), and on narrow web screens a row's buttons fill the width. Icons are made by `scripts/make-icons.ps1` from `docs/brand/alnoor-icon-source.png`.
+
+> **Change 2026-12-11 (owner decisions):** (1) **End class** asks for confirmation right next to its button (web: above it; Android: under it) instead of in a box at the end of the page; all web confirmation boxes now open centred on screen. (2) Every password box on the change-password screen has Show/Hide. (3) A temporary password no longer forces a password change (FR-AUTH-09); the "Temporary password" label stays on the teacher's student list. (4) Raise hand (FR-LIVE-16) and comments in class (FR-LIVE-17). On Android the class bar is Mic, Camera, Hand (students) or People (teacher), Chat, More (Flip camera, Audio only), Leave. (5) The home screen shows the logo large at the top, with the classes and Sign out lower down, filling the screen.
 
 ## 12. System Architecture
 
@@ -541,7 +545,7 @@ sequenceDiagram
 | `canSubscribe` | ✓ | ✓ |
 | `canPublish` | ✓ | ✓ |
 | `canPublishSources` | microphone, camera | microphone, camera |
-| `canPublishData` | ✗ (no chat in V1) | ✗ |
+| `canPublishData` | ✗ (comments go through the API, 2026-12-11) | ✗ |
 | `canUpdateOwnMetadata` | ✗ | ✗ |
 | `roomAdmin`, `roomRecord`, `roomCreate` | ✗ (moderation goes through our backend) | ✗ |
 | Token TTL | 60 s (only needed to *connect*) (approved by the owner 2026-11-26; was 5 min) | 60 s |
@@ -931,6 +935,13 @@ Request `{}`. Mutes every student's published microphone track (teacher's own mi
 
 #### `POST /api/sessions/{id}/participants/{userId}/remove` — Class teacher
 Request `{ "reason": "optional, ≤200 chars" }`. Blocks for this session, removes from room. 204. Errors: 404, 400 if target is the teacher.
+
+#### Raise hand and comments *(added 2026-12-11, FR-LIVE-16/17)*
+Who may call: the class teacher, or an enrolled student not removed from this session; the session must be live (else 409 `SESSION_NOT_LIVE`); anyone else gets 404.
+- `GET /api/sessions/{id}/comments` → 200 `[{ id, userId, name, role, text, sentAt }]`, oldest first, at most 100. Kept in server memory only while the class is live.
+- `POST /api/sessions/{id}/comments` `{ "text": "1–300 chars" }` → 201 with the comment; the server also sends it to the room (data topic `alnoor.comments`). Text is trimmed, control characters removed, at most 5 lines. 400 if empty or too long; 429 above 10 per minute per user; 403 `REMOVED_FROM_SESSION`.
+- `POST /api/sessions/{id}/hand` `{ "raised": true|false }` — students only. Sets or clears the participant attribute `hand` (time raised, ms). 204; 404 `PARTICIPANT_NOT_IN_ROOM`.
+- `POST /api/sessions/{id}/participants/{userId}/lower-hand` — class teacher. Clears that student's `hand`. 204; 404 `PARTICIPANT_NOT_IN_ROOM`.
 
 ### 16.6 Attendance
 

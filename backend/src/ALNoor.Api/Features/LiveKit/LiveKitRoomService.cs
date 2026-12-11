@@ -46,6 +46,12 @@ public interface ILiveKitRoomService
     /// "The teacher muted you". Clients cannot send data themselves (PRD 14.3). Empty identities = everyone.
     /// </summary>
     Task SendNoticeAsync(string room, string type, IReadOnlyList<string> identities, CancellationToken ct);
+
+    /// <summary>Sends a server message with a JSON payload to everyone in the room (e.g. a new comment).</summary>
+    Task SendDataAsync(string room, string topic, object payload, CancellationToken ct);
+
+    /// <summary>Sets participant attributes (e.g. a raised hand); an empty value removes one. Everyone in the room sees them.</summary>
+    Task UpdateAttributesAsync(string room, string identity, IReadOnlyDictionary<string, string> attributes, CancellationToken ct);
 }
 
 /// <summary>
@@ -108,6 +114,23 @@ public sealed class LiveKitRoomService(HttpClient http, LiveKitTokenService toke
         var data = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new { type }));
         return SendAsync("SendData", room, new { room, data, kind = "RELIABLE", topic = NoticeTopic, destination_identities = identities }, ignoreNotFound: true, ct);
     }
+
+    public const string CommentTopic = "alnoor.comments";
+
+    // Same JSON as the API (camelCase, enums as names), so apps read a comment from the room and from GET alike.
+    private static readonly JsonSerializerOptions DataJson = new(JsonSerializerOptions.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false) },
+    };
+
+    public Task SendDataAsync(string room, string topic, object payload, CancellationToken ct)
+    {
+        var data = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(payload, payload.GetType(), DataJson));
+        return SendAsync("SendData", room, new { room, data, kind = "RELIABLE", topic }, ignoreNotFound: true, ct);
+    }
+
+    public Task UpdateAttributesAsync(string room, string identity, IReadOnlyDictionary<string, string> attributes, CancellationToken ct) =>
+        SendAsync("UpdateParticipant", room, new { room, identity, attributes }, ignoreNotFound: true, ct);
 
     private async Task<JsonElement?> SendAsync(string method, string room, object payload, bool ignoreNotFound, CancellationToken ct)
     {

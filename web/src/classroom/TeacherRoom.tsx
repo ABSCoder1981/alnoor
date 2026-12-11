@@ -11,11 +11,14 @@ import {
 } from '@livekit/components-react'
 import { useMutation } from '@tanstack/react-query'
 import { ConnectionQuality, ConnectionState, ParticipantEvent, RoomEvent, Track, type Participant, type RemoteTrackPublication } from 'livekit-client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import { sessionsApi } from '../api/endpoints'
 import type { Session } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { ConfirmPopover } from '../components/ConfirmPopover'
+import { handRaisedAt } from './comments'
+import { CommentsPanel } from './CommentsPanel'
 import { weakConnectionActions } from './recovery'
 import { CameraSwitch, type SwitchableCamera } from './CameraSwitch'
 import { useScreenWakeLock } from './useScreenWakeLock'
@@ -99,11 +102,17 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
     const add = (text: string) => setNotices((n) => [...n.slice(-3), text])
     const joined = (p: Participant) => add(`${p.name || 'Someone'} joined`)
     const left = (p: Participant) => add(`${p.name || 'Someone'} left`)
+    // Raise hand (owner request 2026-12-11): tell the teacher when a hand goes up.
+    const attributes = (changed: Record<string, string>, p: Participant) => {
+      if (handRaisedAt(changed) !== null) add(`✋ ${p.name || 'Someone'} raised a hand`)
+    }
     room.on(RoomEvent.ParticipantConnected, joined)
     room.on(RoomEvent.ParticipantDisconnected, left)
+    room.on(RoomEvent.ParticipantAttributesChanged, attributes)
     return () => {
       room.off(RoomEvent.ParticipantConnected, joined)
       room.off(RoomEvent.ParticipantDisconnected, left)
+      room.off(RoomEvent.ParticipantAttributesChanged, attributes)
     }
   }, [room])
 
@@ -120,6 +129,7 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
     }
   }, [audioOnly, room])
 
+  const closeConfirm = useCallback(() => setConfirm(null), [])
   const end = useMutation({ mutationFn: () => sessionsApi.end(session.id), onSuccess: () => setConfirm(null) })
   const muteAll = useMutation({ mutationFn: () => sessionsApi.muteAll(session.id), onSuccess: () => setConfirm(null) })
   const remove = useMutation({ mutationFn: (userId: string) => sessionsApi.remove(session.id, userId), onSuccess: () => setConfirm(null) })
@@ -189,9 +199,23 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
             <button type="button" className="secondary" onClick={() => room.disconnect()}>
               Leave (class continues)
             </button>
-            <button type="button" className="danger" disabled={!connected} onClick={() => setConfirm({ kind: 'end' })}>
-              End class
-            </button>
+            {/* The confirmation opens right at this button (owner request 2026-12-11), not at the end of the page. */}
+            <ConfirmPopover
+              open={confirm?.kind === 'end'}
+              title="End the class for everyone?"
+              confirmLabel="End class"
+              busy={end.isPending}
+              onCancel={closeConfirm}
+              onConfirm={() => end.mutate()}
+              trigger={
+                <button type="button" className="danger" disabled={!connected} aria-expanded={confirm?.kind === 'end'} onClick={() => setConfirm({ kind: 'end' })}>
+                  End class
+                </button>
+              }
+            >
+              <p>All students are disconnected and see “Class ended”.</p>
+              {end.error && <p className="error">{errorText(end.error)}</p>}
+            </ConfirmPopover>
           </div>
         </div>
 
@@ -201,21 +225,10 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
             onRemove={(userId, name) => setConfirm({ kind: 'remove', userId, name })}
             sessionId={session.id}
           />
+          <CommentsPanel sessionId={session.id} />
         </aside>
       </div>
 
-      <ConfirmDialog
-        open={confirm?.kind === 'end'}
-        title="End the class for everyone?"
-        confirmLabel="End class"
-        danger
-        busy={end.isPending}
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => end.mutate()}
-      >
-        <p>All students are disconnected and see “Class ended”.</p>
-        {end.error && <p className="error">{errorText(end.error)}</p>}
-      </ConfirmDialog>
       <ConfirmDialog
         open={confirm?.kind === 'muteAll'}
         title="Mute all students?"
@@ -246,20 +259,45 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
 function ParticipantPanel({ sessionId, onMuteAll, onRemove }: { sessionId: string; onMuteAll: () => void; onRemove: (userId: string, name: string) => void }) {
   const participants = useParticipants()
   const { localParticipant } = useLocalParticipant()
+  const room = useRoomContext()
   const mute = useMutation({ mutationFn: (userId: string) => sessionsApi.mute(sessionId, userId) })
-  const ordered = [...participants].sort((a, b) => Number(b.isLocal) - Number(a.isLocal) || (a.name ?? '').localeCompare(b.name ?? ''))
+  const lowerHand = useMutation({ mutationFn: (userId: string) => sessionsApi.lowerHand(sessionId, userId) })
+
+  // Hands go up and down as participant attributes; redraw when they change.
+  const [, setAttributeChanges] = useState(0)
+  useEffect(() => {
+    const changed = () => setAttributeChanges((n) => n + 1)
+    room.on(RoomEvent.ParticipantAttributesChanged, changed)
+    return () => {
+      room.off(RoomEvent.ParticipantAttributesChanged, changed)
+    }
+  }, [room])
+
+  // You first, then raised hands in the order they went up, then everyone else by name.
+  const hand = (p: Participant) => handRaisedAt(p.attributes)
+  const ordered = [...participants].sort(
+    (a, b) =>
+      Number(b.isLocal) - Number(a.isLocal) ||
+      (hand(a) ?? Infinity) - (hand(b) ?? Infinity) ||
+      (a.name ?? '').localeCompare(b.name ?? ''),
+  )
+  const raised = participants.filter((p) => hand(p) !== null).length
+  const error = mute.error ?? lowerHand.error
 
   return (
     <>
       <div className="section-header">
-        <h3>Participants ({participants.length})</h3>
+        <h3>
+          Participants ({participants.length})
+          {raised > 0 && <span className="hand-count"> · ✋ {raised}</span>}
+        </h3>
         <button type="button" className="secondary" onClick={onMuteAll} disabled={participants.length <= 1}>
           Mute all
         </button>
       </div>
-      {mute.error && (
+      {error && (
         <p className="error" role="alert">
-          {errorText(mute.error)}
+          {errorText(error)}
         </p>
       )}
       <ul className="participants">
@@ -269,6 +307,9 @@ function ParticipantPanel({ sessionId, onMuteAll, onRemove }: { sessionId: strin
               participant={p}
               isSelf={p.identity === localParticipant.identity}
               muting={mute.isPending && mute.variables === p.identity}
+              handUpSince={hand(p)}
+              lowering={lowerHand.isPending && lowerHand.variables === p.identity}
+              onLowerHand={() => lowerHand.mutate(p.identity)}
               onMute={() => mute.mutate(p.identity)}
               onRemove={() => onRemove(p.identity, p.name || 'this student')}
             />
@@ -283,20 +324,31 @@ function ParticipantRow({
   participant,
   isSelf,
   muting,
+  handUpSince,
+  lowering,
+  onLowerHand,
   onMute,
   onRemove,
 }: {
   participant: Participant
   isSelf: boolean
   muting: boolean
+  handUpSince: number | null
+  lowering: boolean
+  onLowerHand: () => void
   onMute: () => void
   onRemove: () => void
 }) {
   const speaking = useIsSpeaking(participant)
   const micOn = participant.isMicrophoneEnabled
   return (
-    <li className={speaking ? 'speaking' : undefined}>
+    <li className={[speaking && 'speaking', handUpSince !== null && 'hand-up'].filter(Boolean).join(' ') || undefined}>
       <span className="name">
+        {handUpSince !== null && (
+          <span className="hand" role="img" aria-label="Hand raised">
+            ✋{' '}
+          </span>
+        )}
         {participant.name || 'Participant'}
         {isSelf ? ' (you)' : ''}
       </span>
@@ -305,6 +357,11 @@ function ParticipantRow({
       <ConnectionQualityIndicator />
       {!isSelf && (
         <span className="row-actions">
+          {handUpSince !== null && (
+            <button type="button" className="small" onClick={onLowerHand} disabled={lowering}>
+              {lowering ? 'Lowering…' : 'Lower hand'}
+            </button>
+          )}
           <button type="button" className="secondary small" onClick={onMute} disabled={!micOn || muting}>
             {muting ? 'Muting…' : 'Mute'}
           </button>

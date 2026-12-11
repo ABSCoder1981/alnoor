@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.media.AudioManager
 import com.alnoor.app.data.api.AlNoorApi
+import com.alnoor.app.data.api.ClassComment
+import com.alnoor.app.data.api.HandRequest
+import com.alnoor.app.data.api.PostCommentRequest
 import com.alnoor.app.data.api.JoinInfo
 import com.alnoor.app.data.auth.ApiException
 import io.livekit.android.LiveKit
@@ -44,6 +47,8 @@ data class RoomParticipant(
     val speaking: Boolean,
     val quality: ConnectionQuality,
     val video: VideoTrack?,
+    /** When the hand went up (ms), or null (owner request 2026-12-11). */
+    val handRaisedAt: Long? = null,
 )
 
 /**
@@ -82,6 +87,14 @@ data class ClassroomState(
     val rejoinAttempt: Int = 0,
     val weakNotice: WeakNotice? = null,
     val pausedForCall: Boolean = false,
+    /** Our own hand is raised (students). */
+    val handRaised: Boolean = false,
+    /** Comments of this class, oldest first (owner request 2026-12-11). */
+    val comments: List<ClassComment> = emptyList(),
+    /** Comments from others that arrived while the comments were not on screen. */
+    val unreadComments: Int = 0,
+    /** Teacher: name of the student who just raised a hand, shown until dismissed. */
+    val handNotice: String? = null,
 )
 
 /**
@@ -103,6 +116,7 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
     private var lastMicOn = false
     private var poorSince: Long? = null
     private var switchedThisPeriod = false
+    private var commentsVisible = false
 
     private val _state = MutableStateFlow(ClassroomState())
     val state: StateFlow<ClassroomState> = _state.asStateFlow()
@@ -160,6 +174,7 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
             applyAudioOnly(newRoom)
             startTicker(newRoom)
             refresh(newRoom) // Participant list rebuilt from the room, not from old state (rule 5).
+            loadComments()
             true
         } catch (_: Exception) {
             release()
@@ -255,6 +270,50 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
 
     fun clearNotice() = _state.update { it.copy(notice = null) }
 
+    fun clearHandNotice() = _state.update { it.copy(handNotice = null) }
+
+    /** Students: raise or lower our hand. The server sets it on us (state follows from the attribute), so everyone sees it. */
+    suspend fun setHand(raised: Boolean) {
+        val id = _state.value.sessionId ?: return
+        api.call { hand(id, HandRequest(raised)) }
+    }
+
+    /** Teacher: lower a student's hand. */
+    suspend fun lowerHand(userId: String) {
+        _state.value.sessionId?.let { id -> api.call { lowerHand(id, userId) } }
+    }
+
+    /** Sends a comment through the API (checked there: length, rate, still in the class). */
+    suspend fun postComment(text: String) {
+        val id = _state.value.sessionId ?: return
+        val sent = api.require { postComment(id, PostCommentRequest(text.trim())) }
+        _state.update { it.copy(comments = Interactions.merge(it.comments, listOf(sent))) }
+    }
+
+    /** The comments are on screen (no unread count) or not. */
+    fun setCommentsVisible(visible: Boolean) {
+        commentsVisible = visible
+        if (visible) _state.update { it.copy(unreadComments = 0) }
+    }
+
+    /** After every connect: comments sent while we were away. */
+    private fun loadComments() {
+        val id = _state.value.sessionId ?: return
+        scope.launch {
+            val list = runCatching { api.call { comments(id) } }.getOrNull() ?: return@launch // Shown again on the next reconnect.
+            receiveComments(list, countUnread = false)
+        }
+    }
+
+    private fun receiveComments(incoming: List<ClassComment>, countUnread: Boolean) {
+        val me = room?.localParticipant?.identity?.value
+        _state.update {
+            val merged = Interactions.merge(it.comments, incoming)
+            val newFromOthers = merged.count { c -> c.userId != me && it.comments.none { old -> old.id == c.id } }
+            it.copy(comments = merged, unreadComments = if (countUnread && !commentsVisible) it.unreadComments + newFromOthers else it.unreadComments)
+        }
+    }
+
     fun clearWeakNotice() = _state.update { it.copy(weakNotice = null) }
 
     /** Leaves; the class continues for others (FR-LIVE-11). */
@@ -295,7 +354,10 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
     private fun onEvent(r: Room, event: RoomEvent) {
         when (event) {
             is RoomEvent.Reconnecting -> _state.update { it.copy(status = ClassroomStatus.Reconnecting) }
-            is RoomEvent.Reconnected -> _state.update { it.copy(status = ClassroomStatus.Connected) }
+            is RoomEvent.Reconnected -> {
+                _state.update { it.copy(status = ClassroomStatus.Connected) }
+                loadComments()
+            }
             is RoomEvent.TrackPublished -> applyAudioOnly(r)
             is RoomEvent.TrackMuted -> if (event.participant == r.localParticipant && event.publication.source == Track.Source.MICROPHONE) {
                 if (!selfMuting) {
@@ -311,14 +373,22 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
                     switchedThisPeriod = false
                 }
             }
-            is RoomEvent.DataReceived -> if (event.topic == NOTICE_TOPIC && !_state.value.isTeacher) {
-                val type = runCatching { json.parseToJsonElement(event.data.decodeToString()).jsonObject["type"]?.jsonPrimitive?.content }.getOrNull()
-                when (type) {
-                    "muted" -> _state.update { it.copy(notice = ClassroomNotice.MutedByTeacher) }
-                    "muted_all" -> _state.update { it.copy(notice = ClassroomNotice.MutedEveryone) }
+            is RoomEvent.DataReceived -> when (event.topic) {
+                NOTICE_TOPIC -> if (!_state.value.isTeacher) {
+                    val type = runCatching { json.parseToJsonElement(event.data.decodeToString()).jsonObject["type"]?.jsonPrimitive?.content }.getOrNull()
+                    when (type) {
+                        "muted" -> _state.update { it.copy(notice = ClassroomNotice.MutedByTeacher) }
+                        "muted_all" -> _state.update { it.copy(notice = ClassroomNotice.MutedEveryone) }
+                    }
+                    if (type == "muted" || type == "muted_all") mutedByTeacher = true
                 }
-                if (type == "muted" || type == "muted_all") mutedByTeacher = true
+                Interactions.COMMENT_TOPIC -> Interactions.parseComment(event.data)?.let { receiveComments(listOf(it), countUnread = true) }
             }
+            // A hand went up: tell the teacher (the list shows it too).
+            is RoomEvent.ParticipantAttributesChanged ->
+                if (_state.value.isTeacher && event.participant != r.localParticipant && Interactions.handRaisedAt(event.changedAttributes) != null) {
+                    _state.update { it.copy(handNotice = event.participant.name?.takeIf { n -> n.isNotBlank() } ?: "—") }
+                }
             is RoomEvent.Disconnected -> {
                 val micWasOn = r.localParticipant.isMicrophoneEnabled
                 val reason = Recovery.endReasonFor(event.reason)
@@ -410,13 +480,15 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
                 speaking = p.isSpeaking,
                 quality = p.connectionQuality,
                 video = if (audioOnly && p != r.localParticipant) null else camera,
+                handRaisedAt = Interactions.handRaisedAt(p.attributes),
             )
-        }.sortedWith(compareByDescending<RoomParticipant> { it.isTeacher }.thenBy { it.name })
+        }.sortedWith(compareByDescending<RoomParticipant> { it.isTeacher }.thenBy { it.handRaisedAt ?: Long.MAX_VALUE }.thenBy { it.name })
         _state.update {
             it.copy(
                 participants = ui,
                 micOn = r.localParticipant.isMicrophoneEnabled,
                 cameraOn = r.localParticipant.isCameraEnabled,
+                handRaised = Interactions.handRaisedAt(r.localParticipant.attributes) != null,
             )
         }
     }

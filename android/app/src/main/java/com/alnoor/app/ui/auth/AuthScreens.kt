@@ -61,7 +61,7 @@ import com.alnoor.app.ui.common.ScreenHeader
 import com.alnoor.app.ui.common.SecondaryButton
 import androidx.compose.ui.graphics.Color
 
-/** Root of the app: splash -> login -> (forced password change) -> home (PRD 11.2 screens 1, 2, 2a). */
+/** Root of the app: splash -> login -> home (PRD 11.2 screens 1, 2). A temporary password no longer forces a change. */
 @Composable
 fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -80,9 +80,8 @@ fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
                     PrimaryButton(stringResource(R.string.retry), onClick = viewModel::restore, icon = R.drawable.ic_refresh)
                 }
                 is SessionState.SignedOut -> LoginScreen(viewModel, s.notice)
-                is SessionState.SignedIn ->
-                    if (s.user.mustChangePassword) ChangePasswordScreen(viewModel, forced = true, onDone = {})
-                    else AppNav(s.user, container, viewModel)
+                // A temporary password does not force a change (owner decision 2026-12-11); it can be changed any time.
+                is SessionState.SignedIn -> AppNav(s.user, container, viewModel)
             }
         }
     }
@@ -212,15 +211,12 @@ private fun LoginScreen(viewModel: AuthViewModel, notice: UiText?) {
 }
 
 @Composable
-internal fun ChangePasswordScreen(viewModel: AuthViewModel, forced: Boolean, onDone: () -> Unit) {
+internal fun ChangePasswordScreen(viewModel: AuthViewModel, onDone: () -> Unit) {
     val form by viewModel.password.collectAsStateWithLifecycle()
 
     ScreenColumn {
-        ScreenHeader(
-            title = stringResource(if (forced) R.string.password_forced_title else R.string.password_title),
-            onBack = if (forced) null else onDone,
-        )
-        if (form.done && !forced) {
+        ScreenHeader(title = stringResource(R.string.password_title), onBack = onDone)
+        if (form.done) {
             GlassCard {
                 InfoRow(R.drawable.ic_check_circle, stringResource(R.string.password_done), color = MaterialTheme.colorScheme.primary)
                 PrimaryButton(stringResource(R.string.back), onClick = onDone, icon = R.drawable.ic_arrow_back, modifier = Modifier.fillMaxWidth())
@@ -228,8 +224,6 @@ internal fun ChangePasswordScreen(viewModel: AuthViewModel, forced: Boolean, onD
             return@ScreenColumn
         }
         GlassCard {
-        if (forced) Text(stringResource(R.string.password_forced_body))
-
         PasswordField(form.current, R.string.password_current) { v -> viewModel.updatePassword { it.copy(current = v) } }
         PasswordField(form.new, R.string.password_new, AuthViewModel.MIN_PASSWORD) { v -> viewModel.updatePassword { it.copy(new = v) } }
         PasswordField(form.repeat, R.string.password_repeat) { v -> viewModel.updatePassword { it.copy(repeat = v) } }
@@ -245,24 +239,26 @@ internal fun ChangePasswordScreen(viewModel: AuthViewModel, forced: Boolean, onD
         )
         }
 
-        SecondaryButton(
-            stringResource(if (forced) R.string.home_sign_out else R.string.back),
-            onClick = if (forced) viewModel::logout else onDone,
-            icon = if (forced) R.drawable.ic_logout else R.drawable.ic_arrow_back,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SecondaryButton(stringResource(R.string.back), onClick = onDone, icon = R.drawable.ic_arrow_back, modifier = Modifier.fillMaxWidth())
     }
 }
 
+/** A password box with its own Show / Hide button (owner request 2026-12-11: also for the current password). */
 @Composable
 private fun PasswordField(value: String, label: Int, vararg args: Any, onChange: (String) -> Unit) {
+    var show by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.take(128)) },
         label = { Text(stringResource(label, *args)) },
         singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            TextButton(onClick = { show = !show }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(if (show) R.string.password_hide else R.string.password_show))
+            }
+        },
         modifier = Modifier.fillMaxWidth(),
     )
 }

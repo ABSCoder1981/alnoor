@@ -78,6 +78,19 @@ interface AlNoorService {
     @POST("api/sessions/{id}/participants/{userId}/remove")
     suspend fun remove(@Path("id") id: String, @Path("userId") userId: String, @Body body: EmptyBody = EmptyBody()): Response<Unit>
 
+    // Raise hand and comments (owner request 2026-12-11): the server checks them and tells the room.
+    @GET("api/sessions/{id}/comments")
+    suspend fun comments(@Path("id") id: String): Response<List<ClassComment>>
+
+    @POST("api/sessions/{id}/comments")
+    suspend fun postComment(@Path("id") id: String, @Body body: PostCommentRequest): Response<ClassComment>
+
+    @POST("api/sessions/{id}/hand")
+    suspend fun hand(@Path("id") id: String, @Body body: HandRequest): Response<Unit>
+
+    @POST("api/sessions/{id}/participants/{userId}/lower-hand")
+    suspend fun lowerHand(@Path("id") id: String, @Path("userId") userId: String, @Body body: EmptyBody = EmptyBody()): Response<Unit>
+
     @GET("api/sessions/{id}/attendance")
     suspend fun sessionAttendance(@Path("id") id: String): Response<SessionAttendance>
 

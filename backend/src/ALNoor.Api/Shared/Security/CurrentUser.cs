@@ -19,13 +19,9 @@ public sealed class CurrentUser
     internal void Set(User user) => _user = user;
 }
 
-/// <summary>Marks an endpoint as usable while a forced password change is pending (me, change password, logout).</summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
-public sealed class AllowPendingPasswordChangeAttribute : Attribute;
-
 /// <summary>
-/// Runs after JWT validation on every protected endpoint: reloads the user, rejects deactivated users and pending
-/// password changes, checks the role from the database, and sets the tenant for query filters.
+/// Runs after JWT validation on every protected endpoint: reloads the user, rejects deactivated users, checks the role
+/// from the database, and sets the tenant for query filters.
 /// </summary>
 internal sealed class AppUserFilter(UserRole[] allowedRoles) : IEndpointFilter
 {
@@ -59,11 +55,7 @@ internal sealed class AppUserFilter(UserRole[] allowedRoles) : IEndpointFilter
                 "You signed in on another device, so you were signed out here.");
         }
 
-        var allowsPendingChange = http.GetEndpoint()?.Metadata.GetMetadata<AllowPendingPasswordChangeAttribute>() is not null;
-        if (user.MustChangePassword && !allowsPendingChange)
-        {
-            return Problems.Forbidden("PASSWORD_CHANGE_REQUIRED", "Change your temporary password first.");
-        }
+        // A temporary password does not block anything (owner decision 2026-12-11): changing it is optional.
 
         if (allowedRoles.Length > 0 && !allowedRoles.Contains(user.Role))
         {
@@ -82,8 +74,4 @@ internal static class AppUserEndpointExtensions
     public static TBuilder RequireAppUser<TBuilder>(this TBuilder builder, params UserRole[] roles)
         where TBuilder : IEndpointConventionBuilder =>
         builder.RequireAuthorization().AddEndpointFilter(new AppUserFilter(roles));
-
-    public static TBuilder AllowPendingPasswordChange<TBuilder>(this TBuilder builder)
-        where TBuilder : IEndpointConventionBuilder =>
-        builder.WithMetadata(new AllowPendingPasswordChangeAttribute());
 }

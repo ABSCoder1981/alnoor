@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { ApiError, changePassword } from '../auth/authApi'
 import { useAuth } from '../auth/useAuth'
 
 const MIN_LENGTH = 8
 
-export function ChangePasswordPage({ forced }: { forced: boolean }) {
-  const { passwordChanged, logout } = useAuth()
+/** A temporary password no longer forces this page (owner decision 2026-12-11); it is opened from the menu. */
+export function ChangePasswordPage() {
+  const { passwordChanged } = useAuth()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -34,7 +35,7 @@ export function ChangePasswordPage({ forced }: { forced: boolean }) {
     }
   }
 
-  if (done && !forced) {
+  if (done) {
     return (
       <section className="card">
         <h2>Password changed</h2>
@@ -45,21 +46,11 @@ export function ChangePasswordPage({ forced }: { forced: boolean }) {
 
   return (
     <section className="card">
-      <h2>{forced ? 'Choose a new password' : 'Change password'}</h2>
-      {forced && <p>You signed in with a temporary password. Choose your own password to continue.</p>}
+      <h2>Change password</h2>
       <form onSubmit={handleSubmit} className="form" noValidate>
-        <label>
-          Current password
-          <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} maxLength={128} />
-        </label>
-        <label>
-          New password (at least {MIN_LENGTH} characters)
-          <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} maxLength={128} />
-        </label>
-        <label>
-          Repeat new password
-          <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} maxLength={128} />
-        </label>
+        <PasswordInput label="Current password" autoComplete="current-password" value={current} onChange={setCurrent} />
+        <PasswordInput label={`New password (at least ${MIN_LENGTH} characters)`} autoComplete="new-password" value={next} onChange={setNext} />
+        <PasswordInput label="Repeat new password" autoComplete="new-password" value={repeat} onChange={setRepeat} />
         {error && (
           <p className="error" role="alert">
             {error}
@@ -68,12 +59,34 @@ export function ChangePasswordPage({ forced }: { forced: boolean }) {
         <button type="submit" disabled={submitting}>
           {submitting ? 'Saving…' : 'Save password'}
         </button>
-        {forced && (
-          <button type="button" className="secondary" onClick={() => void logout()}>
-            Sign out
-          </button>
-        )}
       </form>
     </section>
+  )
+}
+
+/** A password box with its own Show / Hide button, like the sign-in page. */
+function PasswordInput({ label, autoComplete, value, onChange }: { label: string; autoComplete: string; value: string; onChange: (v: string) => void }) {
+  const id = useId()
+  const [show, setShow] = useState(false)
+  return (
+    <div className="password-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="password-input">
+        <input
+          id={id}
+          type={show ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          maxLength={128}
+        />
+        <button type="button" className="secondary small" aria-label={`${show ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={show} aria-controls={id} onClick={() => setShow((v) => !v)}>
+          {show ? 'Hide' : 'Show'}
+        </button>
+      </div>
+    </div>
   )
 }

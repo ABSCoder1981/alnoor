@@ -149,12 +149,12 @@ describe('App authentication flow', () => {
     expect(await screen.findByText('Signed in as Ustadh Ahmed')).toBeTruthy()
   })
 
-  it('forces a password change after a temporary password', async () => {
+  it('does not force a password change after a temporary password (owner decision 2026-12-11)', async () => {
     routes['/api/auth/refresh'] = () => json(200, { accessToken: 'a', accessTokenExpiresAt: 'x', user: { ...teacher, mustChangePassword: true } })
     renderApp()
 
-    expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Welcome' })).toBeNull()
+    expect(await screen.findByText('Signed in as Ustadh Ahmed')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Choose a new password' })).toBeNull()
   })
 
   it('does not keep students signed in on the teacher web app', async () => {

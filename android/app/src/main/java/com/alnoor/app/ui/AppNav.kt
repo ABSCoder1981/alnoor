@@ -126,7 +126,7 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
             StudentAttendanceScreen(vm, title = name.ifBlank { stringResource(R.string.attendance_my) }, onBack = { nav.popBackStack() })
         }
         composable("account/password") {
-            ChangePasswordScreen(authViewModel, forced = false, onDone = {
+            ChangePasswordScreen(authViewModel, onDone = {
                 authViewModel.resetPasswordForm()
                 nav.popBackStack()
             })

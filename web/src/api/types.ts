@@ -55,6 +55,16 @@ export interface Session {
   endReason: 'Teacher' | 'Timeout' | 'System' | null
 }
 
+/** A comment in a live class (owner request 2026-12-11). Kept by the server only while the class is live. */
+export interface Comment {
+  id: string
+  userId: string
+  name: string
+  role: 'Teacher' | 'Student'
+  text: string
+  sentAt: string
+}
+
 export interface JoinInfo {
   livekitUrl: string
   token: string

@@ -100,6 +100,39 @@ public sealed class FakeLiveKitRoomService : ILiveKitRoomService
         return Task.CompletedTask;
     }
 
+    public ConcurrentQueue<(string Room, string Topic, object Payload)> SentData { get; } = new();
+
+    public Task SendDataAsync(string room, string topic, object payload, CancellationToken ct)
+    {
+        Check($"Data {room} {topic}");
+        SentData.Enqueue((room, topic, payload));
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateAttributesAsync(string room, string identity, IReadOnlyDictionary<string, string> attributes, CancellationToken ct)
+    {
+        Check($"Attributes {room} {identity} {string.Join(",", attributes.Select(a => $"{a.Key}={a.Value}"))}");
+        if (_rooms.TryGetValue(room, out var list))
+        {
+            lock (list)
+            {
+                var i = list.FindIndex(p => p.Identity == identity);
+                if (i >= 0)
+                {
+                    var merged = new Dictionary<string, string>(list[i].Attributes);
+                    foreach (var (key, value) in attributes)
+                    {
+                        if (value.Length == 0) { merged.Remove(key); } else { merged[key] = value; }
+                    }
+
+                    list[i] = list[i] with { Attributes = merged };
+                }
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task DeleteRoomAsync(string room, CancellationToken ct)
     {
         Check($"DeleteRoom {room}");

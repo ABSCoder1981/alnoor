@@ -2,6 +2,7 @@ import { request } from './client'
 import type {
   ClassAttendanceItem,
   ClassSummary,
+  Comment,
   EnrolledStudent,
   JoinInfo,
   Paged,
@@ -49,6 +50,12 @@ export const sessionsApi = {
     request<{ mutedCount: number }>(`/api/sessions/${id(sessionId)}/participants/mute-all`, { method: 'POST' }),
   remove: (sessionId: string, userId: string) =>
     request<void>(`/api/sessions/${id(sessionId)}/participants/${id(userId)}/remove`, { method: 'POST', body: {} }),
+  // Raise hand and comments (owner request 2026-12-11). The server checks them and tells the room.
+  comments: (sessionId: string) => request<Comment[]>(`/api/sessions/${id(sessionId)}/comments`),
+  postComment: (sessionId: string, text: string) =>
+    request<Comment>(`/api/sessions/${id(sessionId)}/comments`, { method: 'POST', body: { text } }),
+  lowerHand: (sessionId: string, userId: string) =>
+    request<void>(`/api/sessions/${id(sessionId)}/participants/${id(userId)}/lower-hand`, { method: 'POST' }),
 }
 
 export const attendanceApi = {

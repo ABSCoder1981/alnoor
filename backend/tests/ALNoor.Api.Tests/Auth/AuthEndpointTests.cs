@@ -417,7 +417,7 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
     }
 
     [Fact]
-    public async Task New_student_must_change_password_before_using_the_api()
+    public async Task Student_with_a_temporary_password_can_use_the_api_and_change_it_when_they_like()
     {
         using var teacher = await fx.ClientForAsync(await fx.CreateTeacherAsync());
         var (_, studentPhone) = await DatabaseApiFixture.CreateStudentAsync(teacher, temporaryPassword: "temporary-pass-123");
@@ -427,9 +427,9 @@ public sealed class AuthEndpointTests(DatabaseApiFixture fx) : IClassFixture<Dat
         using var student = fx.Client();
         student.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("accessToken").GetString());
 
-        using var blocked = await student.GetAsync("/api/classes", Ct);
-        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
-        Assert.Equal("PASSWORD_CHANGE_REQUIRED", (await BodyAsync(blocked)).GetProperty("code").GetString());
+        // Owner decision 2026-12-11: a temporary password no longer forces a change before using the app.
+        using var classes = await student.GetAsync("/api/classes", Ct);
+        Assert.Equal(HttpStatusCode.OK, classes.StatusCode);
 
         using var me = await student.GetAsync("/api/auth/me", Ct);
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);

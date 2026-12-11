@@ -12,7 +12,8 @@ namespace ALNoor.Api.Features.Sessions;
 /// transaction, and finally closes the LiveKit room (which disconnects everyone).
 /// </summary>
 public sealed class SessionCloser(
-    AlNoorDbContext db, ILiveKitRoomService rooms, AttendanceRecorder attendance, AuditLogger audit, TimeProvider time, ILogger<SessionCloser> log)
+    AlNoorDbContext db, ILiveKitRoomService rooms, AttendanceRecorder attendance, AuditLogger audit, TimeProvider time, ClassroomComments comments,
+    ILogger<SessionCloser> log)
 {
     /// <returns>The session as stored afterwards (already ended by someone else is fine: ending is idempotent).</returns>
     public async Task<ClassSession> EndAsync(Guid sessionId, SessionEndReason reason, Guid? actorUserId, CancellationToken ct)
@@ -58,6 +59,7 @@ public sealed class SessionCloser(
 
             await attendance.FinalizeAsync(session, row.TeacherId, inRoom, ct);
             await transaction.CommitAsync(ct);
+            comments.Clear(session.Id); // Comments are not kept after the class (owner decision 2026-12-11).
 
             try
             {

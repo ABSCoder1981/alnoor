@@ -1,6 +1,7 @@
 package com.alnoor.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,12 +17,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +36,7 @@ import com.alnoor.app.R
 import com.alnoor.app.data.api.ClassSummary
 import com.alnoor.app.data.auth.AuthUser
 import com.alnoor.app.ui.common.ActionTile
+import com.alnoor.app.ui.common.BrandMark
 import com.alnoor.app.ui.common.EmptyNote
 import com.alnoor.app.ui.common.ErrorMessage
 import com.alnoor.app.ui.common.GlassCard
@@ -39,8 +45,6 @@ import com.alnoor.app.ui.common.GoldButton
 import com.alnoor.app.ui.common.OnDarkOutlinedButton
 import com.alnoor.app.ui.common.InfoRow
 import com.alnoor.app.ui.common.PrimaryButton
-import com.alnoor.app.ui.common.ScreenColumn
-import com.alnoor.app.ui.common.ScreenHeader
 import com.alnoor.app.ui.common.SecondaryButton
 import com.alnoor.app.ui.common.SectionTitle
 import com.alnoor.app.ui.common.StatusPill
@@ -74,11 +78,13 @@ fun HomeScreen(
         }
     }
 
-    ScreenColumn {
-        ScreenHeader(
-            title = stringResource(R.string.home_hello, user.fullName.substringBefore(' ')),
-            subtitle = stringResource(if (user.isTeacher) R.string.home_role_teacher else R.string.home_role_student),
-        )
+    // Fills the phone's height (owner request 2026-12-11): big logo and greeting on top, shortcuts, then the classes and
+    // Sign out pushed down into the space below. With many classes it scrolls as usual.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val screenHeight = maxHeight
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(min = screenHeight - 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        HomeHeader(user)
 
         actionError?.let { ErrorMessage(it) }
 
@@ -100,6 +106,7 @@ fun HomeScreen(
             }
         }
 
+        Spacer(Modifier.weight(1f))
         SectionTitle(stringResource(R.string.home_your_classes))
         LoadContent(classes, onRetry = { viewModel.load() }) { list ->
             if (list.isEmpty()) {
@@ -126,6 +133,28 @@ fun HomeScreen(
             TextButton(onClick = { onNavigate("dev/livekit") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.home_livekit_test)) }
         }
         SecondaryButton(stringResource(R.string.home_sign_out), onClick = onSignOut, icon = R.drawable.ic_logout, modifier = Modifier.fillMaxWidth())
+    }
+    }
+    }
+}
+
+/** The big ALNoor logo, the greeting and the role, centred at the top of the home screen. */
+@Composable
+private fun HomeHeader(user: AuthUser) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BrandMark(size = 132.dp, description = stringResource(R.string.app_name))
+        Text(
+            stringResource(R.string.home_hello, user.fullName.substringBefore(' ')),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        StatusPill(
+            stringResource(if (user.isTeacher) R.string.home_role_teacher else R.string.home_role_student),
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 

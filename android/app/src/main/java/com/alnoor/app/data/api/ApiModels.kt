@@ -137,3 +137,15 @@ data class StudentAttendanceItem(
 
 @Serializable
 data class Paged<T>(val items: List<T>, val page: Int, val pageSize: Int, val totalCount: Int)
+
+/** A comment in a live class (owner request 2026-12-11); the server keeps them only while the class is live. */
+@Serializable
+data class ClassComment(val id: String, val userId: String, val name: String, val role: String, val text: String, val sentAt: String) {
+    val fromTeacher: Boolean get() = role == "Teacher"
+}
+
+@Serializable
+data class PostCommentRequest(val text: String)
+
+@Serializable
+data class HandRequest(val raised: Boolean)

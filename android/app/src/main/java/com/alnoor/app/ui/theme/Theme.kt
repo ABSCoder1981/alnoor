@@ -43,6 +43,13 @@ private val LightColors = lightColorScheme(
     onSurface = Ink,
     surfaceVariant = Color(0xFFE8EFE9),
     onSurfaceVariant = Muted,
+    // Sheets, menus and dialogs: white and soft sage instead of Material's default lilac tints.
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F9F5),
+    surfaceContainer = Color(0xFFF3F6F1),
+    surfaceContainerHigh = Color(0xFFEEF2EC),
+    surfaceContainerHighest = Color(0xFFE8EDE6),
+    surfaceTint = Emerald,
     outline = Color(0xFFC3D2C8),
     outlineVariant = Color(0xFFE0E8E2),
     error = ErrorRed,

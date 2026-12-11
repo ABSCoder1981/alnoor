@@ -15,7 +15,12 @@ export function NoticeDialog({ open, title, children, buttonLabel, onClose }: Pr
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal?.()
+    // Opened as a modal so it sits in the middle of the screen above everything. (It used to be opened with the
+    // open attribute, which shows it in place, at the end of the page: the teacher had to scroll down to find it.)
+    if (open && !dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal()
+      else dialog.setAttribute('open', '') // Test environments without showModal.
+    }
     if (!open && dialog.open) dialog.close?.()
   }, [open])
 
@@ -30,7 +35,6 @@ export function NoticeDialog({ open, title, children, buttonLabel, onClose }: Pr
         e.preventDefault()
         onClose()
       }}
-      open={open}
     >
       <h2 id="notice-title">{title}</h2>
       {children}

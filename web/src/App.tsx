@@ -56,10 +56,8 @@ function App() {
         </button>
       </header>
 
-      {user.mustChangePassword ? (
-        <ChangePasswordPage forced />
-      ) : (
-        <ErrorBoundary resetKey={location.pathname}>
+      {/* A temporary password does not force a change (owner decision 2026-12-11). */}
+      <ErrorBoundary resetKey={location.pathname}>
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/classes" element={<ClassListPage />} />
@@ -76,7 +74,7 @@ function App() {
                 </Suspense>
               }
             />
-            <Route path="/account/password" element={<ChangePasswordPage forced={false} />} />
+            <Route path="/account/password" element={<ChangePasswordPage />} />
             {LiveKitPoc && (
               <Route
                 path="/dev/livekit"
@@ -90,7 +88,6 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </ErrorBoundary>
-      )}
     </main>
   )
 }

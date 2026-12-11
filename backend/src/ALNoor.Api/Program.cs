@@ -111,6 +111,7 @@ builder.Services.AddScoped<WebhookProcessor>();
 builder.Services.AddScoped<RetentionService>();
 builder.Services.AddSingleton<LiveKitWebhookVerifier>();
 builder.Services.AddSingleton<SessionMonitor>();
+builder.Services.AddSingleton<ClassroomComments>();
 builder.Services.AddHostedService(services => services.GetRequiredService<SessionMonitor>());
 
 // Join endpoint: 20 requests/minute per signed-in user (PRD 21.1). Configurable so tests can lower it.
@@ -127,6 +128,10 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
         });
     });
+    // Comments in a live class: 10 per minute per user (owner request 2026-12-11), enough to talk, too few to flood.
+    options.AddPolicy(ClassroomInteractionEndpoints.CommentRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("Sessions:CommentsPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // App update check and download: anonymous, so limited per client address. A whole class behind one Wi-Fi fits.
     options.AddPolicy(AppReleaseEndpoints.LatestRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -209,6 +214,7 @@ app.MapAuthEndpoints();
 app.MapStudentEndpoints();
 app.MapClassEndpoints();
 app.MapSessionEndpoints();
+app.MapClassroomInteractionEndpoints();
 app.MapAttendanceEndpoints();
 app.MapUsageEndpoints();
 app.MapAppReleaseEndpoints();

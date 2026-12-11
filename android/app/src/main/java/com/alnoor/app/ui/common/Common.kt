@@ -92,6 +92,12 @@ object Formats {
     fun localDateTime(isoUtc: String, zone: ZoneId = ZoneId.systemDefault()): String =
         runCatching { dateTime.format(Instant.parse(isoUtc).atZone(zone)) }.getOrDefault(isoUtc)
 
+    private val timeOnly = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+
+    /** "10:42 AM" in the phone's time zone (comments in class). */
+    fun time(isoUtc: String, zone: ZoneId = ZoneId.systemDefault()): String =
+        runCatching { timeOnly.format(Instant.parse(isoUtc).atZone(zone)) }.getOrDefault("")
+
     private val words = listOf("noor", "quran", "sabr", "ilm", "huda", "amal", "rahma", "salam", "barakah", "iman", "taqwa", "shukr")
     private val random = SecureRandom()
 

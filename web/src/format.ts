@@ -34,3 +34,9 @@ export function formatDuration(seconds: number): string {
   const rest = minutes % 60
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
+
+/** "10:42 AM": the time only, in the browser's time zone (comments in class). */
+export function formatTime(isoUtc: string, locale?: string): string {
+  const date = new Date(isoUtc)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+}
