@@ -55,4 +55,6 @@ public static class AuditActions
     public const string ParticipantsMutedAll = "session.participants_muted_all";
     public const string ParticipantRemoved = "session.participant_removed";
     public const string UsageAlert = "usage.alert";
+    public const string LessonNoteAdded = "lesson.added";
+    public const string LessonNoteDeleted = "lesson.deleted";
 }

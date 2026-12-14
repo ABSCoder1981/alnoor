@@ -23,6 +23,7 @@ internal static class ClassEndpoints
         classes.MapGet("/{id:guid}", GetAsync).RequireAppUser(UserRole.Teacher, UserRole.Student);
         classes.MapPost("/", CreateAsync).RequireAppUser(UserRole.Teacher);
         classes.MapPut("/{id:guid}", UpdateAsync).RequireAppUser(UserRole.Teacher);
+        classes.MapPut("/{id:guid}/next-lesson", SetNextLessonAsync).RequireAppUser(UserRole.Teacher);
         classes.MapPost("/{id:guid}/students", EnrollAsync).RequireAppUser(UserRole.Teacher);
         classes.MapDelete("/{id:guid}/students/{studentId:guid}", UnenrollAsync).RequireAppUser(UserRole.Teacher);
 
@@ -179,6 +180,32 @@ internal static class ClassEndpoints
         return TypedResults.Ok(await LoadDtoAsync(db, current.User, id, time.GetUtcNow(), ct));
     }
 
+    /// <summary>Homework note on the class card (owner request 2026-12-14).</summary>
+    private static async Task<IResult> SetNextLessonAsync(
+        Guid id, NextLessonRequest request, AlNoorDbContext db, CurrentUser current, AuditLogger audit, TimeProvider time, CancellationToken ct)
+    {
+        var cls = await db.Classes.SingleOrDefaultAsync(c => c.Id == id && c.TeacherId == current.Id, ct);
+        if (cls is null)
+        {
+            return Problems.NotFound();
+        }
+
+        var text = request.Text?.Trim();
+        cls.NextLesson = string.IsNullOrEmpty(text) ? null : text;
+        cls.UpdatedAt = time.GetUtcNow();
+        audit.Add(AuditActions.ClassUpdated, current.Id, nameof(Class), cls.Id);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problems.Conflict("CONCURRENT_UPDATE", "This class was changed by someone else. Reload and try again.");
+        }
+
+        return TypedResults.Ok(await LoadDtoAsync(db, current.User, id, time.GetUtcNow(), ct));
+    }
+
     private static async Task<IResult> EnrollAsync(
         Guid id, EnrollStudentsRequest request, AlNoorDbContext db, CurrentUser current, AuditLogger audit, TimeProvider time, CancellationToken ct)
     {
@@ -307,7 +334,7 @@ internal static class ClassEndpoints
         var next = zone is null ? [] : ScheduleCalculator.NextOccurrences(slots, zone, now, UpcomingCount);
 
         return new ClassDto(
-            c.Id, c.Title, c.Description, c.TimeZoneId, c.DefaultDurationMinutes, c.IsActive,
+            c.Id, c.Title, c.Description, c.NextLesson, c.TimeZoneId, c.DefaultDurationMinutes, c.IsActive,
             ordered.Select(s => new ScheduleEntryDto(s.DayOfWeek, ScheduleCalculator.FormatTime(s.StartTimeLocal), s.DurationMinutes)).ToList(),
             next,
             studentCount,

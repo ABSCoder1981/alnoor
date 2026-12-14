@@ -314,7 +314,10 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
     }
 
     val teacher = state.participants.firstOrNull { it.isTeacher }
-    val students = state.participants.filter { !it.isTeacher }
+    // The highlighted student takes the large tile for everyone; the teacher then moves to the grid (2026-12-14).
+    val highlighted = state.participants.firstOrNull { it.highlighted }
+    val main = highlighted ?: teacher
+    val others = state.participants.filter { it.userId != main?.userId }
     val toggleMic = { if (state.micOn || granted(context, Manifest.permission.RECORD_AUDIO)) manager.toggleMic() else micPermission.launch(Manifest.permission.RECORD_AUDIO) }
 
     // Full screen for any video (owner request 2026-12-08). Back, or the participant leaving or turning the camera off, returns.
@@ -433,13 +436,13 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
 
         // Teacher tile on top (PRD 11.2 layout), always a fixed share of the screen so its full-screen button is in view.
         // Video when the camera is on, otherwise initials.
-        Box(Modifier.fillMaxWidth().weight(if (students.isEmpty()) 1f else 0.55f)) {
-            if (teacher != null) Tile(teacher, manager, large = true, onFullscreen = { fullscreenId = teacher.userId }) else Text(stringResource(R.string.classroom_teacher_not_here), modifier = Modifier.align(Alignment.Center))
+        Box(Modifier.fillMaxWidth().weight(if (others.isEmpty()) 1f else 0.55f)) {
+            if (main != null) Tile(main, manager, large = true, onFullscreen = { fullscreenId = main.userId }) else Text(stringResource(R.string.classroom_teacher_not_here), modifier = Modifier.align(Alignment.Center))
         }
 
-        if (students.isNotEmpty()) {
+        if (others.isNotEmpty()) {
             LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(0.45f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(students, key = { it.userId }) { Tile(it, manager, large = false, onFullscreen = { fullscreenId = it.userId }) }
+                items(others, key = { it.userId }) { Tile(it, manager, large = false, onFullscreen = { fullscreenId = it.userId }) }
             }
         }
     }
@@ -552,6 +555,12 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 if (state.isTeacher && !p.isLocal) {
+                                    SecondaryButton(
+                                        stringResource(if (p.highlighted) R.string.classroom_highlight_stop else R.string.classroom_highlight),
+                                        onClick = { run { manager.highlight(p.userId, !p.highlighted) } },
+                                        icon = R.drawable.ic_fullscreen,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                     // Under the name in one row of equal buttons, so they fit a narrow phone.
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         if (p.handRaisedAt != null) {
@@ -588,7 +597,7 @@ private fun quality(q: ConnectionQuality): String = when (q) {
 
 @Composable
 private fun Tile(p: RoomParticipant, manager: ClassroomManager, large: Boolean, onFullscreen: (() -> Unit)? = null) {
-    val ring = if (p.speaking) MaterialTheme.colorScheme.secondary else Color.Transparent
+    val ring = if (p.speaking || p.highlighted) MaterialTheme.colorScheme.secondary else Color.Transparent
     val description = "${p.name}, ${stringResource(if (p.micOn) R.string.classroom_mic_on else R.string.classroom_mic_off)}"
     Box(
         Modifier

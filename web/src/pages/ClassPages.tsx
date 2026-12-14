@@ -39,6 +39,7 @@ export function ClassListPage() {
                   {c.schedule.map((s) => `${dayNames[s.dayOfWeek].slice(0, 3)} ${s.startTimeLocal}`).join(', ') || 'No weekly time'} · {c.studentCount}/
                   {MAX_STUDENTS} students
                 </div>
+                {c.nextLesson && <div className="next-lesson">Next lesson: {c.nextLesson}</div>}
               </div>
             </li>
           ))}
@@ -163,6 +164,7 @@ export function ClassDetailPage() {
             )}
           </section>
 
+          <NextLessonSection key={cls.data.nextLesson ?? ''} cls={cls.data} onChanged={refresh} />
           <EnrollmentSection cls={cls.data} onChanged={refresh} />
           <ClassAttendanceSection classId={cls.data.id} />
 
@@ -181,6 +183,46 @@ export function ClassDetailPage() {
         </>
       )}
     </QueryState>
+  )
+}
+
+/** Homework note: shown on the class card to the teacher and students (owner request 2026-12-14). */
+function NextLessonSection({ cls, onChanged }: { cls: ClassSummary; onChanged: () => Promise<unknown> }) {
+  const [text, setText] = useState(cls.nextLesson ?? '')
+  const save = useMutation({ mutationFn: (value: string) => classesApi.setNextLesson(cls.id, value), onSuccess: onChanged })
+  const unchanged = text.trim() === (cls.nextLesson ?? '')
+
+  return (
+    <section className="card">
+      <h2>Next lesson</h2>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate(text.trim())
+        }}
+      >
+        <label>
+          Homework for the next class (students see it)
+          <textarea rows={2} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        {save.error && (
+          <p className="error" role="alert">
+            {errorText(save.error)}
+          </p>
+        )}
+        <div className="actions">
+          <button type="submit" disabled={unchanged || save.isPending}>
+            {save.isPending ? 'Saving…' : 'Save'}
+          </button>
+          {cls.nextLesson && (
+            <button type="button" className="secondary" disabled={save.isPending} onClick={() => save.mutate('')}>
+              Clear
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
   )
 }
 

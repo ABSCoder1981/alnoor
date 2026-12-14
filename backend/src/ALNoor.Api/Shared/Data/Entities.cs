@@ -112,6 +112,9 @@ public sealed class Class
     public required string Title { get; set; }
     public string? Description { get; set; }
 
+    /// <summary>Homework note shown on the class card, e.g. "Next lesson: …" (owner request 2026-12-14).</summary>
+    public string? NextLesson { get; set; }
+
     /// <summary>IANA time zone id, e.g. Asia/Kolkata (PRD M5).</summary>
     public required string TimeZoneId { get; set; }
 
@@ -123,6 +126,26 @@ public sealed class Class
 
     public List<ClassSchedule> Schedule { get; set; } = [];
     public List<ClassStudent> Enrollments { get; set; } = [];
+}
+
+/// <summary>
+/// A teacher's note on a student's Quran lesson (owner request 2026-12-14): surah, optional ayah range and remarks.
+/// The student sees their own notes.
+/// </summary>
+public sealed class LessonNote
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid TenantId { get; set; }
+    public Guid StudentId { get; set; }
+    public Guid TeacherId { get; set; }
+
+    /// <summary>1–114.</summary>
+    public short Surah { get; set; }
+
+    public short? AyahFrom { get; set; }
+    public short? AyahTo { get; set; }
+    public string? Remarks { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>One weekly slot, in the class's time zone. Used only to show upcoming times (PRD C2).</summary>

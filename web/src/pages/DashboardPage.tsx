@@ -82,6 +82,7 @@ export function DashboardPage() {
                     {c.nextOccurrences[0] ? `Next: ${formatDateTime(c.nextOccurrences[0])}` : 'No weekly time set'} · {c.studentCount}{' '}
                     student{c.studentCount === 1 ? '' : 's'}
                   </div>
+                  {c.nextLesson && <div className="next-lesson">Next lesson: {c.nextLesson}</div>}
                 </div>
                 <button type="button" onClick={() => start.mutate(c.id)} disabled={start.isPending}>
                   {start.isPending && start.variables === c.id ? 'Starting…' : 'Start class'}

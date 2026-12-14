@@ -1,5 +1,7 @@
 package com.alnoor.app.ui
 
+import com.alnoor.app.ui.lessons.LessonsScreen
+import com.alnoor.app.ui.lessons.LessonsViewModel
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -96,7 +98,13 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
         }
         composable("students") {
             val vm: StudentsViewModel = viewModel { StudentsViewModel(api) }
-            StudentsScreen(vm, onAttendance = { id, name -> nav.navigate("attendance/student/$id?name=${Uri.encode(name)}") }, onBack = { nav.popBackStack() })
+            StudentsScreen(
+                vm,
+                appDownloadUrl = container.apiBaseUrl.trimEnd('/') + "/api/app/download",
+                onLessons = { id, name -> nav.navigate("lessons/$id?name=${Uri.encode(name)}") },
+                onAttendance = { id, name -> nav.navigate("attendance/student/$id?name=${Uri.encode(name)}") },
+                onBack = { nav.popBackStack() },
+            )
         }
         composable("classroom/{sessionId}?title={title}") { entry ->
             ClassroomScreen(
@@ -124,6 +132,11 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
             val vm: LoaderViewModel<com.alnoor.app.data.api.Paged<com.alnoor.app.data.api.StudentAttendanceItem>> =
                 viewModel(key = "att-u-$id") { LoaderViewModel { api.require { studentAttendance(id) } } }
             StudentAttendanceScreen(vm, title = name.ifBlank { stringResource(R.string.attendance_my) }, onBack = { nav.popBackStack() })
+        }
+        composable("lessons/{id}?name={name}") { entry ->
+            val id = entry.arguments?.getString("id").orEmpty()
+            val vm: LessonsViewModel = viewModel(key = "lessons-$id") { LessonsViewModel(api, id) }
+            LessonsScreen(vm, isTeacher = user.isTeacher, studentName = entry.arguments?.getString("name").orEmpty(), onBack = { nav.popBackStack() })
         }
         composable("account/password") {
             ChangePasswordScreen(authViewModel, onDone = {

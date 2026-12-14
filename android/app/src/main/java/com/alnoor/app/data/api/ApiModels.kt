@@ -18,6 +18,8 @@ data class ClassSummary(
     val id: String,
     val title: String,
     val description: String? = null,
+    /** Homework note shown on the class card (owner request 2026-12-14). */
+    val nextLesson: String? = null,
     val timeZoneId: String,
     val defaultDurationMinutes: Int,
     val isActive: Boolean,
@@ -149,3 +151,24 @@ data class PostCommentRequest(val text: String)
 
 @Serializable
 data class HandRequest(val raised: Boolean)
+
+/** A teacher's note on a student's lesson (owner request 2026-12-14). */
+@Serializable
+data class LessonNote(
+    val id: String,
+    val surah: Int,
+    val ayahFrom: Int? = null,
+    val ayahTo: Int? = null,
+    val remarks: String? = null,
+    val teacherName: String,
+    val createdAt: String,
+)
+
+@Serializable
+data class SaveLessonNoteRequest(val surah: Int, val ayahFrom: Int?, val ayahTo: Int?, val remarks: String?)
+
+@Serializable
+data class NextLessonRequest(val text: String)
+
+@Serializable
+data class SpotlightRequest(val on: Boolean)

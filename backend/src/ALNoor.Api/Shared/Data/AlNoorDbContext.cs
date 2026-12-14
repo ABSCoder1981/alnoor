@@ -24,6 +24,7 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
     public DbSet<AttendanceSegment> AttendanceSegments => Set<AttendanceSegment>();
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
     public DbSet<UsageAlert> UsageAlerts => Set<UsageAlert>();
+    public DbSet<LessonNote> LessonNotes => Set<LessonNote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -83,6 +84,7 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
         {
             e.Property(x => x.Title).HasMaxLength(100);
             e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.NextLesson).HasMaxLength(300);
             e.Property(x => x.TimeZoneId).HasMaxLength(64);
             e.Property(x => x.Version).IsRowVersion();
             e.HasIndex(x => new { x.TeacherId, x.IsActive });
@@ -92,6 +94,22 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
             e.HasMany(x => x.Schedule).WithOne().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Enrollments).WithOne(x => x.Class).HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("CK_Classes_DefaultDuration", "\"DefaultDurationMinutes\" BETWEEN 10 AND 180"));
+            e.HasQueryFilter(x => x.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<LessonNote>(e =>
+        {
+            e.Property(x => x.Remarks).HasMaxLength(500);
+            // A student's notes, newest first.
+            e.HasIndex(x => new { x.StudentId, x.CreatedAt }).IsDescending(false, true);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_LessonNotes_Surah", "\"Surah\" BETWEEN 1 AND 114");
+                t.HasCheckConstraint("CK_LessonNotes_Ayah", "(\"AyahFrom\" IS NULL AND \"AyahTo\" IS NULL) OR (\"AyahFrom\" BETWEEN 1 AND 286 AND (\"AyahTo\" IS NULL OR \"AyahTo\" BETWEEN \"AyahFrom\" AND 286))");
+            });
             e.HasQueryFilter(x => x.TenantId == CurrentTenantId);
         });
 

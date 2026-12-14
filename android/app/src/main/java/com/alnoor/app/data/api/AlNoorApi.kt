@@ -30,6 +30,21 @@ interface AlNoorService {
     @PUT("api/classes/{id}")
     suspend fun updateClass(@Path("id") id: String, @Body body: SaveClassRequest): Response<ClassSummary>
 
+    @PUT("api/classes/{id}/next-lesson")
+    suspend fun setNextLesson(@Path("id") id: String, @Body body: NextLessonRequest): Response<ClassSummary>
+
+    @GET("api/students/{id}/lessons")
+    suspend fun lessons(@Path("id") studentId: String): Response<List<LessonNote>>
+
+    @POST("api/students/{id}/lessons")
+    suspend fun addLesson(@Path("id") studentId: String, @Body body: SaveLessonNoteRequest): Response<LessonNote>
+
+    @DELETE("api/students/{id}/lessons/{noteId}")
+    suspend fun deleteLesson(@Path("id") studentId: String, @Path("noteId") noteId: String): Response<Unit>
+
+    @POST("api/sessions/{id}/participants/{userId}/spotlight")
+    suspend fun spotlight(@Path("id") id: String, @Path("userId") userId: String, @Body body: SpotlightRequest): Response<Unit>
+
     @POST("api/classes/{id}/students")
     suspend fun enroll(@Path("id") id: String, @Body body: EnrollRequest): Response<List<EnrolledStudent>>
 

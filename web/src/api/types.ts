@@ -16,6 +16,8 @@ export interface ClassSummary {
   id: string
   title: string
   description: string | null
+  /** Homework note shown on the class card. */
+  nextLesson: string | null
   timeZoneId: string
   defaultDurationMinutes: number
   isActive: boolean
@@ -53,6 +55,17 @@ export interface Session {
   startedAt: string
   endedAt: string | null
   endReason: 'Teacher' | 'Timeout' | 'System' | null
+}
+
+/** A teacher's note on a student's lesson. */
+export interface LessonNote {
+  id: string
+  surah: number
+  ayahFrom: number | null
+  ayahTo: number | null
+  remarks: string | null
+  teacherName: string
+  createdAt: string
 }
 
 /** A comment in a live class (owner request 2026-12-11). Kept by the server only while the class is live. */

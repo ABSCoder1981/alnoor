@@ -1,5 +1,6 @@
 package com.alnoor.app.ui.classes
 
+import com.alnoor.app.data.api.NextLessonRequest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alnoor.app.data.api.AlNoorApi
@@ -61,6 +62,8 @@ class ClassDetailViewModel(private val api: AlNoorApi, private val classId: Stri
             }
         }
     }
+
+    fun setNextLesson(text: String) = act { api.call { setNextLesson(classId, NextLessonRequest(text)) } }
 
     fun enroll(ids: List<String>) = act { api.call { enroll(classId, EnrollRequest(ids)) } }
 

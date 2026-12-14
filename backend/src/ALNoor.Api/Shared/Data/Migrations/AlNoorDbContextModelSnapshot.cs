@@ -17,7 +17,7 @@ namespace ALNoor.Api.Shared.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -164,6 +164,10 @@ namespace ALNoor.Api.Shared.Data.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("NextLesson")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<Guid>("TeacherId")
                         .HasColumnType("uuid");
@@ -329,6 +333,54 @@ namespace ALNoor.Api.Shared.Data.Migrations
                     b.ToTable("ClassStudents", t =>
                         {
                             t.HasCheckConstraint("CK_ClassStudents_Status", "\"EnrollmentStatus\" IN ('Active','Removed')");
+                        });
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.LessonNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<short?>("AyahFrom")
+                        .HasColumnType("smallint");
+
+                    b.Property<short?>("AyahTo")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<short>("Surah")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("StudentId", "CreatedAt")
+                        .IsDescending(false, true);
+
+                    b.ToTable("LessonNotes", t =>
+                        {
+                            t.HasCheckConstraint("CK_LessonNotes_Ayah", "(\"AyahFrom\" IS NULL AND \"AyahTo\" IS NULL) OR (\"AyahFrom\" BETWEEN 1 AND 286 AND (\"AyahTo\" IS NULL OR \"AyahTo\" BETWEEN \"AyahFrom\" AND 286))");
+
+                            t.HasCheckConstraint("CK_LessonNotes_Surah", "\"Surah\" BETWEEN 1 AND 114");
                         });
                 });
 
@@ -701,6 +753,27 @@ namespace ALNoor.Api.Shared.Data.Migrations
                     b.Navigation("Class");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.LessonNote", b =>
+                {
+                    b.HasOne("ALNoor.Api.Shared.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ALNoor.Api.Shared.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ALNoor.Api.Shared.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ALNoor.Api.Shared.Data.RefreshToken", b =>

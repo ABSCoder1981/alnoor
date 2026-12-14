@@ -7,7 +7,12 @@ import type { Student } from '../api/types'
 import { countryCodes, toInternational } from '../auth/phone'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { QueryState } from '../components/QueryState'
+import { config } from '../config'
 import { generateTemporaryPassword } from '../format'
+import { signInMessage, whatsAppLink } from '../students/whatsapp'
+
+/** A just-created or reset sign-in, shown once. */
+type Shown = { name: string; phone: string; password: string }
 
 type Pending =
   | { kind: 'status'; student: Student }
@@ -21,7 +26,7 @@ export function StudentsPage() {
   const students = useQuery({ queryKey: ['students', search], queryFn: () => studentsApi.list(search.trim()) })
   const [pending, setPending] = useState<Pending>(null)
   const [editing, setEditing] = useState<Student | null>(null)
-  const [shownPassword, setShownPassword] = useState<{ name: string; password: string } | null>(null)
+  const [shownPassword, setShownPassword] = useState<Shown | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['students'] })
 
   const setActive = useMutation({
@@ -35,7 +40,7 @@ export function StudentsPage() {
     mutationFn: async (s: Student) => {
       const password = generateTemporaryPassword()
       await studentsApi.resetPassword(s.id, password)
-      return { name: s.fullName, password }
+      return { name: s.fullName, phone: s.phoneNumber, password }
     },
     onSuccess: (shown) => {
       setPending(null)
@@ -77,6 +82,7 @@ export function StudentsPage() {
                       </div>
                     </div>
                     <div className="actions">
+                      <Link className="button secondary" to={`/students/${s.id}/lessons`}>Lessons</Link>
                       <Link className="button secondary" to={`/students/${s.id}/attendance`}>Attendance</Link>
                       <button type="button" className="secondary" onClick={() => setEditing(s)}>
                         Edit
@@ -121,27 +127,33 @@ export function StudentsPage() {
         onCancel={() => setPending(null)}
         onConfirm={() => pending && reset.mutate(pending.student)}
       >
-        <p>A new temporary password is created and shown once. They must choose their own password when they next sign in.</p>
+        <p>A new temporary password is created and shown once, and they are signed out everywhere.</p>
         {reset.error && <p className="error">{errorText(reset.error)}</p>}
       </ConfirmDialog>
     </>
   )
 }
 
-function TemporaryPasswordNotice({ name, password, onDone }: { name: string; password: string; onDone: () => void }) {
+function TemporaryPasswordNotice({ name, phone, password, onDone }: Shown & { onDone: () => void }) {
+  const message = signInMessage(name, phone, password, `${config.apiBaseUrl}/api/app/download`)
   return (
     <section className="card notice" role="status">
       <h2>Temporary password for {name}</h2>
       <p className="temp-password">{password}</p>
-      <p>Share it privately with the student or their parent. It is shown only now; they must change it when they first sign in.</p>
-      <button type="button" onClick={onDone}>
-        Done
-      </button>
+      <p>Share it privately with the student or their parent. It is shown only now.</p>
+      <div className="actions">
+        <a className="button" href={whatsAppLink(phone, message)} target="_blank" rel="noreferrer noopener">
+          Send on WhatsApp
+        </a>
+        <button type="button" className="secondary" onClick={onDone}>
+          Done
+        </button>
+      </div>
     </section>
   )
 }
 
-function AddStudentCard({ onCreated }: { onCreated: (shown: { name: string; password: string }) => void }) {
+function AddStudentCard({ onCreated }: { onCreated: (shown: Shown) => void }) {
   const [name, setName] = useState('')
   const [countryCode, setCountryCode] = useState<string>(countryCodes[0].code)
   const [number, setNumber] = useState('')
@@ -149,8 +161,9 @@ function AddStudentCard({ onCreated }: { onCreated: (shown: { name: string; pass
   const create = useMutation({
     mutationFn: async () => {
       const password = generateTemporaryPassword()
-      await studentsApi.create(name.trim(), toInternational(countryCode, number), password)
-      return { name: name.trim(), password }
+      const phone = toInternational(countryCode, number)
+      await studentsApi.create(name.trim(), phone, password)
+      return { name: name.trim(), phone, password }
     },
     onSuccess: (shown) => {
       setName('')

@@ -146,7 +146,7 @@
     <string name="students_deactivate">Deactivate</string>
     <string name="students_activate">Activate</string>
     <string name="students_deactivate_body">They are signed out everywhere, cannot sign in or join classes, and are removed from any live class.</string>
-    <string name="students_reset_body">A new temporary password is created and shown once. They must choose their own password at next sign-in.</string>
+    <string name="students_reset_body">A new temporary password is created and shown once. They are signed out everywhere.</string>
     <string name="students_temp_title">Temporary password for %1$s</string>
     <string name="students_temp_body">Share it privately with the student or their parent. It is shown only now.</string>
     <string name="students_edit_phone">Phone (with country code, e.g. +919800000000)</string>
@@ -272,4 +272,26 @@
     <string name="update_failed_space">There is not enough free space on your phone. Delete some photos or videos, then try again.</string>
     <string name="update_failed_blocked">Your phone blocked the installation. Try again later, or ask your teacher for help.</string>
     <string name="update_failed_install">The update could not be installed. Please try again, or ask your teacher for help.</string>
+    <!-- Lesson progress, homework, reminders, WhatsApp, highlight (owner request 2026-12-14). -->
+    <string name="lessons_title">Lessons</string>
+    <string name="lessons_mine">My lessons</string>
+    <string name="lessons_empty">No lesson notes yet.</string>
+    <string name="lessons_add">Add a note</string>
+    <string name="lessons_from">From ayah</string>
+    <string name="lessons_to">To ayah</string>
+    <string name="lessons_remarks">Remarks (optional)</string>
+    <string name="lessons_invalid">Ayah numbers must be 1–286, and the last one not before the first.</string>
+    <string name="lessons_save">Add note</string>
+    <string name="lessons_delete">Delete</string>
+    <string name="lessons_delete_title">Delete this note?</string>
+    <string name="lessons_delete_body">The student will no longer see it. This cannot be undone.</string>
+    <string name="class_next_lesson">Next lesson</string>
+    <string name="class_next_lesson_line">Next lesson: %1$s</string>
+    <string name="class_next_lesson_hint">Homework for the next class</string>
+    <string name="class_next_lesson_save">Save next lesson</string>
+    <string name="students_whatsapp">Send on WhatsApp</string>
+    <string name="reminder_channel">Class reminders</string>
+    <string name="reminder_title">Class in %1$d minutes</string>
+    <string name="classroom_highlight">Highlight</string>
+    <string name="classroom_highlight_stop">Stop highlight</string>
 </resources>

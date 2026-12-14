@@ -1,5 +1,7 @@
 package com.alnoor.app.ui.auth
 
+import androidx.compose.runtime.LaunchedEffect
+import com.alnoor.app.reminder.ClassReminders
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +67,11 @@ import androidx.compose.ui.graphics.Color
 @Composable
 fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
     val session by viewModel.session.collectAsStateWithLifecycle()
+    // Signed out: this phone must no longer remind about that person's classes.
+    val context = LocalContext.current
+    LaunchedEffect(session) {
+        if (session is SessionState.SignedOut) ClassReminders.clear(context.applicationContext)
+    }
     GlassBackground {
     Scaffold(containerColor = Color.Transparent) { padding ->
         Box(Modifier.padding(padding).imePadding()) {

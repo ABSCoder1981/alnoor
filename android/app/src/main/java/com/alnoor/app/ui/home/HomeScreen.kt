@@ -1,5 +1,17 @@
 package com.alnoor.app.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.alnoor.app.reminder.ClassReminders
+import com.alnoor.app.ui.common.Load
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -78,6 +90,8 @@ fun HomeScreen(
         }
     }
 
+    ReminderSetup(classes)
+
     // Fills the phone's height (owner request 2026-12-11): big logo and greeting on top, shortcuts, then the classes and
     // Sign out pushed down into the space below. With many classes it scrolls as usual.
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -88,13 +102,14 @@ fun HomeScreen(
 
         actionError?.let { ErrorMessage(it) }
 
-        // Shortcuts as big tiles (two per row).
+        // Shortcuts as big tiles, two per row; a last single one fills its row.
         val tiles = buildList {
             if (user.isTeacher) {
                 add(Triple(R.string.nav_classes, R.drawable.ic_school, "classes"))
                 add(Triple(R.string.nav_students, R.drawable.ic_group, "students"))
                 add(Triple(R.string.nav_new_class, R.drawable.ic_add, "classes/new"))
             } else {
+                add(Triple(R.string.lessons_mine, R.drawable.ic_school, "lessons/${user.id}?name="))
                 add(Triple(R.string.attendance_my, R.drawable.ic_check_circle, "attendance/student/${user.id}?name="))
             }
             add(Triple(R.string.home_change_password, R.drawable.ic_lock, "account/password"))
@@ -102,7 +117,6 @@ fun HomeScreen(
         tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (label, icon, route) -> ActionTile(stringResource(label), icon, onClick = { onNavigate(route) }, modifier = Modifier.weight(1f)) }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 
@@ -135,6 +149,25 @@ fun HomeScreen(
         SecondaryButton(stringResource(R.string.home_sign_out), onClick = onSignOut, icon = R.drawable.ic_logout, modifier = Modifier.fillMaxWidth())
     }
     }
+    }
+}
+
+/** Keeps the class reminders in step with the loaded classes and asks once for the notification permission. */
+@Composable
+private fun ReminderSetup(classes: Load<List<ClassSummary>>) {
+    val context = LocalContext.current
+    val list = (classes as? Load.Ready)?.value
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(list) {
+        if (list == null) return@LaunchedEffect
+        ClassReminders.update(context.applicationContext, list)
+        if (!asked && Build.VERSION.SDK_INT >= 33 && list.any { it.schedule.isNotEmpty() } &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            asked = true
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
 
@@ -176,6 +209,7 @@ private fun ClassCard(
     GlassCard(onClick = onOpen, highlight = if (live != null) MaterialTheme.colorScheme.error else null) {
         if (live != null) StatusPill(stringResource(R.string.home_live_now), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)
         Text(cls.title, style = MaterialTheme.typography.titleLarge)
+        cls.nextLesson?.let { InfoRow(R.drawable.ic_school, stringResource(R.string.class_next_lesson_line, it), color = MaterialTheme.colorScheme.primary) }
         if (live == null) {
             InfoRow(R.drawable.ic_event, cls.nextOccurrences.firstOrNull()?.let { stringResource(R.string.home_next, Formats.localDateTime(it)) } ?: stringResource(R.string.home_no_schedule))
         }
@@ -221,6 +255,7 @@ private fun HeroClassCard(
             Text(stringResource(R.string.home_next_class), style = MaterialTheme.typography.labelLarge, color = soft)
         }
         Text(cls.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+        cls.nextLesson?.let { InfoRow(R.drawable.ic_school, stringResource(R.string.class_next_lesson_line, it), color = Color.White) }
         if (live == null) {
             InfoRow(R.drawable.ic_event, cls.nextOccurrences.firstOrNull()?.let { stringResource(R.string.home_next, Formats.localDateTime(it)) } ?: stringResource(R.string.home_no_schedule), color = soft)
         }

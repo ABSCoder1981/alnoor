@@ -1286,3 +1286,30 @@ table.data tbody tr:last-child td {
   flex: 1;
   min-width: 0;
 }
+
+/* --- Highlighted reciter (owner request 2026-12-14) ------------------------ */
+.video-grid[data-spotlight] {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.video-tile.is-spotlight {
+  grid-column: 1 / -1;
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+/* --- Homework note on a class ---------------------------------------------- */
+.next-lesson {
+  font-weight: 600;
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+textarea {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #cbd8cf;
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}

@@ -1,5 +1,6 @@
 package com.alnoor.app.ui.classes
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,6 +124,8 @@ fun ClassDetailScreen(
                     Text(stringResource(R.string.class_time_zone, c.timeZoneId), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
+                NextLessonCard(c.nextLesson, isTeacher, busy, onSave = viewModel::setNextLesson)
+
                 if (isTeacher) {
                     val enrolled = c.students.orEmpty().filter { it.enrollmentStatus == "Active" }
                     GlassCard {
@@ -193,6 +196,28 @@ fun ClassDetailScreen(
             onConfirm = { viewModel.unenroll(id); removing = null },
             onDismiss = { removing = null },
         )
+    }
+}
+
+/** Homework note (owner request 2026-12-14): the teacher writes it; students only see it when there is one. */
+@Composable
+private fun NextLessonCard(note: String?, isTeacher: Boolean, busy: Boolean, onSave: (String) -> Unit) {
+    if (!isTeacher && note == null) return
+    GlassCard {
+        SectionTitle(stringResource(R.string.class_next_lesson))
+        if (!isTeacher) {
+            Text(note.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+        } else {
+            var text by rememberSaveable(note) { mutableStateOf(note.orEmpty()) }
+            OutlinedTextField(text, { text = it.take(300) }, label = { Text(stringResource(R.string.class_next_lesson_hint)) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
+            SecondaryButton(
+                stringResource(R.string.class_next_lesson_save),
+                onClick = { onSave(text.trim()) },
+                enabled = !busy && text.trim() != note.orEmpty(),
+                icon = R.drawable.ic_check_circle,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

@@ -13,6 +13,8 @@ public sealed record PostCommentRequest(string? Text);
 
 public sealed record HandRequest(bool Raised);
 
+public sealed record SpotlightRequest(bool On);
+
 /// <summary>
 /// Comments of live classes, kept in memory only while the class is live (owner decision 2026-12-11: not saved).
 /// Cleared when the class ends; a server restart also clears them. At most <see cref="MaxPerSession"/> per class.
@@ -62,6 +64,7 @@ internal static class ClassroomInteractionEndpoints
     public const string CommentRateLimitPolicy = "session-comment";
     public const int MaxCommentLength = 300;
     public const string HandAttribute = "hand";
+    public const string SpotlightAttribute = "spotlight";
 
     public static IEndpointRouteBuilder MapClassroomInteractionEndpoints(this IEndpointRouteBuilder app)
     {
@@ -70,6 +73,7 @@ internal static class ClassroomInteractionEndpoints
         sessions.MapPost("/comments", PostCommentAsync).RequireAppUser(UserRole.Teacher, UserRole.Student).RequireRateLimiting(CommentRateLimitPolicy);
         sessions.MapPost("/hand", HandAsync).RequireAppUser(UserRole.Student);
         sessions.MapPost("/participants/{userId:guid}/lower-hand", LowerHandAsync).RequireAppUser(UserRole.Teacher);
+        sessions.MapPost("/participants/{userId:guid}/spotlight", SpotlightAsync).RequireAppUser(UserRole.Teacher);
         return app;
     }
 
@@ -140,6 +144,48 @@ internal static class ClassroomInteractionEndpoints
         }
 
         return await SetHandAsync(rooms, session.RoomName, userId, string.Empty, ct);
+    }
+
+    /// <summary>
+    /// The teacher shows one student large for everyone (owner request 2026-12-14). Only one at a time: the attribute is
+    /// removed from anyone else, so people who join later see the same.
+    /// </summary>
+    private static async Task<IResult> SpotlightAsync(
+        Guid id, Guid userId, SpotlightRequest request, AlNoorDbContext db, CurrentUser current, ILiveKitRoomService rooms, CancellationToken ct)
+    {
+        var session = await db.ClassSessions.SingleOrDefaultAsync(s => s.Id == id && s.Class!.TeacherId == current.Id, ct);
+        if (session is null)
+        {
+            return Problems.NotFound();
+        }
+
+        if (session.Status != SessionStatus.Live)
+        {
+            return Problems.Conflict("SESSION_NOT_LIVE", "This class is not live right now.");
+        }
+
+        try
+        {
+            var identity = userId.ToString();
+            var inRoom = await rooms.ListParticipantsAsync(session.RoomName, ct);
+            if (request.On && !inRoom.Any(p => p.Identity == identity))
+            {
+                return Problems.Create(StatusCodes.Status404NotFound, "PARTICIPANT_NOT_IN_ROOM", "This person is not in the class.");
+            }
+
+            foreach (var other in inRoom.Where(p => p.Identity != identity && p.Attributes.ContainsKey(SpotlightAttribute)))
+            {
+                await rooms.UpdateAttributesAsync(session.RoomName, other.Identity, new Dictionary<string, string> { [SpotlightAttribute] = string.Empty }, ct);
+            }
+
+            await rooms.UpdateAttributesAsync(session.RoomName, identity, new Dictionary<string, string> { [SpotlightAttribute] = request.On ? "1" : string.Empty }, ct);
+        }
+        catch (LiveKitUnavailableException)
+        {
+            return Problems.Create(StatusCodes.Status502BadGateway, "RTC_UNAVAILABLE", "The live classroom service is not available. Try again in a moment.");
+        }
+
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult> SetHandAsync(ILiveKitRoomService rooms, string room, Guid userId, string value, CancellationToken ct)

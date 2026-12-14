@@ -38,7 +38,7 @@ internal static class StudentEndpoints
     }
 
     /// <summary>Students visible to this teacher.</summary>
-    private static IQueryable<User> VisibleStudents(AlNoorDbContext db, Guid teacherId) =>
+    internal static IQueryable<User> VisibleStudents(AlNoorDbContext db, Guid teacherId) =>
         db.Users.Where(u => u.Role == UserRole.Student &&
             (u.CreatedByUserId == teacherId || db.ClassStudents.Any(cs => cs.StudentId == u.Id && cs.Class!.TeacherId == teacherId)));
 

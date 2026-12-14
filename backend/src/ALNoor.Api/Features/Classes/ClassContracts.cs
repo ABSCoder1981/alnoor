@@ -16,6 +16,9 @@ public sealed record SaveClassRequest(
     [property: Required, MaxLength(ScheduleCalculator.MaxEntries)] List<ScheduleEntryDto> Schedule,
     bool? IsActive = null);
 
+/// <summary>The homework note; empty or null clears it.</summary>
+public sealed record NextLessonRequest([property: StringLength(300)] string? Text);
+
 public sealed record EnrollStudentsRequest([property: Required, MinLength(1), MaxLength(50)] List<Guid> StudentIds);
 
 public sealed record TeacherRef(Guid Id, string FullName);
@@ -26,6 +29,7 @@ public sealed record ClassDto(
     Guid Id,
     string Title,
     string? Description,
+    string? NextLesson,
     string TimeZoneId,
     int DefaultDurationMinutes,
     bool IsActive,

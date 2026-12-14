@@ -33,6 +33,14 @@ export function parseComment(text: string): Comment | null {
   }
 }
 
+/** Participant attribute on the one student the teacher shows large for everyone. */
+export const SPOTLIGHT_ATTRIBUTE = 'spotlight'
+
+/** The identity of the highlighted participant, or null. */
+export function spotlightedId(participants: ReadonlyArray<{ identity: string; attributes?: Readonly<Record<string, string>> }>): string | null {
+  return participants.find((p) => p.attributes?.[SPOTLIGHT_ATTRIBUTE] === '1')?.identity ?? null
+}
+
 /** When a hand was raised (ms), or null when it is down. */
 export function handRaisedAt(attributes: Readonly<Record<string, string>> | undefined): number | null {
   const value = attributes?.[HAND_ATTRIBUTE]

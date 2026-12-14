@@ -1,5 +1,6 @@
 package com.alnoor.app.livekit
 
+import com.alnoor.app.data.api.SpotlightRequest
 import android.app.Application
 import android.content.Context
 import android.media.AudioManager
@@ -49,6 +50,8 @@ data class RoomParticipant(
     val video: VideoTrack?,
     /** When the hand went up (ms), or null (owner request 2026-12-11). */
     val handRaisedAt: Long? = null,
+    /** Shown large for everyone by the teacher (owner request 2026-12-14). */
+    val highlighted: Boolean = false,
 )
 
 /**
@@ -283,6 +286,11 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
         _state.value.sessionId?.let { id -> api.call { lowerHand(id, userId) } }
     }
 
+    /** Teacher: show one student large for everyone, or stop. */
+    suspend fun highlight(userId: String, on: Boolean) {
+        _state.value.sessionId?.let { id -> api.call { spotlight(id, userId, SpotlightRequest(on)) } }
+    }
+
     /** Sends a comment through the API (checked there: length, rate, still in the class). */
     suspend fun postComment(text: String) {
         val id = _state.value.sessionId ?: return
@@ -481,6 +489,7 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
                 quality = p.connectionQuality,
                 video = if (audioOnly && p != r.localParticipant) null else camera,
                 handRaisedAt = Interactions.handRaisedAt(p.attributes),
+                highlighted = Interactions.isHighlighted(p.attributes),
             )
         }.sortedWith(compareByDescending<RoomParticipant> { it.isTeacher }.thenBy { it.handRaisedAt ?: Long.MAX_VALUE }.thenBy { it.name })
         _state.update {

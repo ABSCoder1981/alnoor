@@ -18,6 +18,7 @@ const cls = (overrides: Partial<ClassSummary> = {}): ClassSummary => ({
   id: 'c1',
   title: 'Tajweed A',
   description: null,
+  nextLesson: null,
   timeZoneId: 'Asia/Kolkata',
   defaultDurationMinutes: 60,
   isActive: true,

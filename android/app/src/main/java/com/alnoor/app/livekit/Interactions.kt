@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 object Interactions {
     const val COMMENT_TOPIC = "alnoor.comments"
     const val HAND_ATTRIBUTE = "hand"
+    const val SPOTLIGHT_ATTRIBUTE = "spotlight"
     const val MAX_COMMENT_LENGTH = 300
     private const val MAX_KEPT = 100
 
@@ -26,6 +27,9 @@ object Interactions {
     fun parseComment(data: ByteArray): ClassComment? =
         runCatching { json.decodeFromString<ClassComment>(data.decodeToString()) }.getOrNull()
             ?.takeIf { it.role == "Teacher" || it.role == "Student" }
+
+    /** The teacher shows this participant large for everyone (owner request 2026-12-14). */
+    fun isHighlighted(attributes: Map<String, String>): Boolean = attributes[SPOTLIGHT_ATTRIBUTE] == "1"
 
     /** When the hand went up (ms), or null while it is down. */
     fun handRaisedAt(attributes: Map<String, String>): Long? =

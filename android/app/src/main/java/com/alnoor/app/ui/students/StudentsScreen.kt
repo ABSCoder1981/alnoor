@@ -1,5 +1,6 @@
 package com.alnoor.app.ui.students
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -68,7 +69,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-data class ShownPassword(val name: String, val password: String)
+data class ShownPassword(val name: String, val phone: String, val password: String)
 
 class StudentsViewModel(private val api: AlNoorApi) : ViewModel() {
     private val _students = MutableStateFlow<Load<List<Student>>>(Load.Loading)
@@ -117,7 +118,7 @@ class StudentsViewModel(private val api: AlNoorApi) : ViewModel() {
         try {
             val password = Formats.temporaryPassword()
             api.call { registerStudent(RegisterStudentRequest(name.trim(), phone, password)) }
-            _shown.value = ShownPassword(name.trim(), password)
+            _shown.value = ShownPassword(name.trim(), phone, password)
         } finally {
             onDone()
         }
@@ -136,7 +137,7 @@ class StudentsViewModel(private val api: AlNoorApi) : ViewModel() {
     fun resetPassword(s: Student) = act {
         val password = Formats.temporaryPassword()
         api.call { resetPassword(s.id, ResetPasswordRequest(password)) }
-        _shown.value = ShownPassword(s.fullName, password)
+        _shown.value = ShownPassword(s.fullName, s.phoneNumber, password)
     }
 
     fun clearShown() {
@@ -152,7 +153,14 @@ private sealed interface StudentDialog {
 }
 
 @Composable
-fun StudentsScreen(viewModel: StudentsViewModel, onAttendance: (studentId: String, name: String) -> Unit, onBack: () -> Unit) {
+fun StudentsScreen(
+    viewModel: StudentsViewModel,
+    appDownloadUrl: String,
+    onLessons: (studentId: String, name: String) -> Unit,
+    onAttendance: (studentId: String, name: String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
     val students by viewModel.students.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
@@ -171,7 +179,13 @@ fun StudentsScreen(viewModel: StudentsViewModel, onAttendance: (studentId: Strin
                     Text(s.password, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
                 Text(stringResource(R.string.students_temp_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PrimaryButton(stringResource(R.string.done), onClick = viewModel::clearShown, icon = R.drawable.ic_check_circle)
+                PrimaryButton(
+                    stringResource(R.string.students_whatsapp),
+                    onClick = { WhatsApp.send(context, s.phone, WhatsApp.signInMessage(s.name, s.phone, s.password, appDownloadUrl)) },
+                    icon = R.drawable.ic_send,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SecondaryButton(stringResource(R.string.done), onClick = viewModel::clearShown, icon = R.drawable.ic_check_circle, modifier = Modifier.fillMaxWidth())
             }
         }
         error?.let { ErrorMessage(it) }
@@ -203,21 +217,22 @@ fun StudentsScreen(viewModel: StudentsViewModel, onAttendance: (studentId: Strin
                                 if (s.mustChangePassword) StatusPill(stringResource(R.string.students_temporary), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
                             }
                         }
-                        // A 2 x 2 grid of equal buttons; buttons in a row share one height when a label wraps.
+                        // Equal buttons two per row (one height per row when a label wraps), the risky one full width.
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TonalButton(stringResource(R.string.lessons_title), onClick = { onLessons(s.id, s.fullName) }, icon = R.drawable.ic_school, modifier = Modifier.weight(1f).fillMaxHeight())
                             TonalButton(stringResource(R.string.attendance_open), onClick = { onAttendance(s.id, s.fullName) }, icon = R.drawable.ic_check_circle, modifier = Modifier.weight(1f).fillMaxHeight())
-                            SecondaryButton(stringResource(R.string.edit), onClick = { dialog = StudentDialog.Edit(s) }, icon = R.drawable.ic_edit, modifier = Modifier.weight(1f).fillMaxHeight())
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SecondaryButton(stringResource(R.string.edit), onClick = { dialog = StudentDialog.Edit(s) }, icon = R.drawable.ic_edit, modifier = Modifier.weight(1f).fillMaxHeight())
                             SecondaryButton(stringResource(R.string.students_reset), onClick = { dialog = StudentDialog.Reset(s) }, icon = R.drawable.ic_lock, modifier = Modifier.weight(1f).fillMaxHeight())
-                            SecondaryButton(
-                                stringResource(if (s.isActive) R.string.students_deactivate else R.string.students_activate),
-                                onClick = { dialog = StudentDialog.Status(s) },
-                                icon = if (s.isActive) R.drawable.ic_close else R.drawable.ic_check_circle,
-                                danger = s.isActive,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
                         }
+                        SecondaryButton(
+                            stringResource(if (s.isActive) R.string.students_deactivate else R.string.students_activate),
+                            onClick = { dialog = StudentDialog.Status(s) },
+                            icon = if (s.isActive) R.drawable.ic_close else R.drawable.ic_check_circle,
+                            danger = s.isActive,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }

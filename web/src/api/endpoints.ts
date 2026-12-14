@@ -3,6 +3,7 @@ import type {
   ClassAttendanceItem,
   ClassSummary,
   Comment,
+  LessonNote,
   EnrolledStudent,
   JoinInfo,
   Paged,
@@ -19,6 +20,7 @@ const id = (value: string) => encodeURIComponent(value)
 export const classesApi = {
   list: (includeInactive = false) => request<ClassSummary[]>(`/api/classes?includeInactive=${includeInactive}`),
   get: (classId: string) => request<ClassSummary>(`/api/classes/${id(classId)}`),
+  setNextLesson: (classId: string, text: string) => request<ClassSummary>(`/api/classes/${id(classId)}/next-lesson`, { method: 'PUT', body: { text } }),
   create: (body: SaveClass) => request<ClassSummary>('/api/classes', { method: 'POST', body }),
   update: (classId: string, body: SaveClass) => request<ClassSummary>(`/api/classes/${id(classId)}`, { method: 'PUT', body }),
   enroll: (classId: string, studentIds: string[]) =>
@@ -28,6 +30,7 @@ export const classesApi = {
 }
 
 export const studentsApi = {
+  get: (studentId: string) => request<Student>(`/api/students/${id(studentId)}`),
   list: (search = '') => request<Student[]>(`/api/students${search ? `?search=${encodeURIComponent(search)}` : ''}`),
   create: (fullName: string, phoneNumber: string, temporaryPassword: string) =>
     request<Student>('/api/auth/register', { method: 'POST', body: { fullName, phoneNumber, temporaryPassword } }),
@@ -37,6 +40,13 @@ export const studentsApi = {
     request<Student>(`/api/students/${id(studentId)}/status`, { method: 'PUT', body: { isActive } }),
   resetPassword: (studentId: string, temporaryPassword: string) =>
     request<void>(`/api/students/${id(studentId)}/reset-password`, { method: 'POST', body: { temporaryPassword } }),
+}
+
+export const lessonsApi = {
+  list: (studentId: string) => request<LessonNote[]>(`/api/students/${id(studentId)}/lessons`),
+  add: (studentId: string, note: Pick<LessonNote, 'surah' | 'ayahFrom' | 'ayahTo' | 'remarks'>) =>
+    request<LessonNote>(`/api/students/${id(studentId)}/lessons`, { method: 'POST', body: note }),
+  remove: (studentId: string, noteId: string) => request<void>(`/api/students/${id(studentId)}/lessons/${id(noteId)}`, { method: 'DELETE' }),
 }
 
 export const sessionsApi = {
@@ -54,6 +64,8 @@ export const sessionsApi = {
   comments: (sessionId: string) => request<Comment[]>(`/api/sessions/${id(sessionId)}/comments`),
   postComment: (sessionId: string, text: string) =>
     request<Comment>(`/api/sessions/${id(sessionId)}/comments`, { method: 'POST', body: { text } }),
+  spotlight: (sessionId: string, userId: string, on: boolean) =>
+    request<void>(`/api/sessions/${id(sessionId)}/participants/${id(userId)}/spotlight`, { method: 'POST', body: { on } }),
   lowerHand: (sessionId: string, userId: string) =>
     request<void>(`/api/sessions/${id(sessionId)}/participants/${id(userId)}/lower-hand`, { method: 'POST' }),
 }

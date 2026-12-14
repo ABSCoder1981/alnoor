@@ -17,7 +17,7 @@ import { sessionsApi } from '../api/endpoints'
 import type { Session } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ConfirmPopover } from '../components/ConfirmPopover'
-import { handRaisedAt } from './comments'
+import { handRaisedAt, spotlightedId } from './comments'
 import { CommentsPanel } from './CommentsPanel'
 import { weakConnectionActions } from './recovery'
 import { CameraSwitch, type SwitchableCamera } from './CameraSwitch'
@@ -97,6 +97,18 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
   const [notices, setNotices] = useState<string[]>([])
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }])
 
+  // The student the teacher shows large for everyone (owner request 2026-12-14).
+  const [spotlight, setSpotlight] = useState<string | null>(null)
+  useEffect(() => {
+    const read = () => setSpotlight(spotlightedId([...room.remoteParticipants.values()]))
+    read()
+    const events = [RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.Connected, RoomEvent.Reconnected] as const
+    events.forEach((e) => room.on(e, read))
+    return () => {
+      events.forEach((e) => room.off(e, read))
+    }
+  }, [room])
+
   // Join/leave notices (FR-LIVE-08), kept short and announced to screen readers.
   useEffect(() => {
     const add = (text: string) => setNotices((n) => [...n.slice(-3), text])
@@ -170,7 +182,7 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
         <div className="room-main">
           <div className="stage">
             {!audioOnly && cameraTracks.length > 0 ? (
-              <VideoStage tracks={cameraTracks} />
+              <VideoStage tracks={cameraTracks} spotlightId={spotlight} />
             ) : (
               <div className="stage-empty">
                 <span className="stage-empty-icon" aria-hidden="true">{audioOnly ? '🔊' : '📷'}</span>
@@ -262,6 +274,8 @@ function ParticipantPanel({ sessionId, onMuteAll, onRemove }: { sessionId: strin
   const room = useRoomContext()
   const mute = useMutation({ mutationFn: (userId: string) => sessionsApi.mute(sessionId, userId) })
   const lowerHand = useMutation({ mutationFn: (userId: string) => sessionsApi.lowerHand(sessionId, userId) })
+  const highlight = useMutation({ mutationFn: ({ userId, on }: { userId: string; on: boolean }) => sessionsApi.spotlight(sessionId, userId, on) })
+  const highlighted = spotlightedId(participants)
 
   // Hands go up and down as participant attributes; redraw when they change.
   const [, setAttributeChanges] = useState(0)
@@ -282,7 +296,7 @@ function ParticipantPanel({ sessionId, onMuteAll, onRemove }: { sessionId: strin
       (a.name ?? '').localeCompare(b.name ?? ''),
   )
   const raised = participants.filter((p) => hand(p) !== null).length
-  const error = mute.error ?? lowerHand.error
+  const error = mute.error ?? lowerHand.error ?? highlight.error
 
   return (
     <>
@@ -310,6 +324,9 @@ function ParticipantPanel({ sessionId, onMuteAll, onRemove }: { sessionId: strin
               handUpSince={hand(p)}
               lowering={lowerHand.isPending && lowerHand.variables === p.identity}
               onLowerHand={() => lowerHand.mutate(p.identity)}
+              highlighted={highlighted === p.identity}
+              highlighting={highlight.isPending && highlight.variables?.userId === p.identity}
+              onHighlight={() => highlight.mutate({ userId: p.identity, on: highlighted !== p.identity })}
               onMute={() => mute.mutate(p.identity)}
               onRemove={() => onRemove(p.identity, p.name || 'this student')}
             />
@@ -327,6 +344,9 @@ function ParticipantRow({
   handUpSince,
   lowering,
   onLowerHand,
+  highlighted,
+  highlighting,
+  onHighlight,
   onMute,
   onRemove,
 }: {
@@ -336,6 +356,9 @@ function ParticipantRow({
   handUpSince: number | null
   lowering: boolean
   onLowerHand: () => void
+  highlighted: boolean
+  highlighting: boolean
+  onHighlight: () => void
   onMute: () => void
   onRemove: () => void
 }) {
@@ -362,6 +385,9 @@ function ParticipantRow({
               {lowering ? 'Lowering…' : 'Lower hand'}
             </button>
           )}
+          <button type="button" className="secondary small" aria-pressed={highlighted} onClick={onHighlight} disabled={highlighting}>
+            {highlighted ? 'Stop highlight' : 'Highlight'}
+          </button>
           <button type="button" className="secondary small" onClick={onMute} disabled={!micOn || muting}>
             {muting ? 'Muting…' : 'Mute'}
           </button>

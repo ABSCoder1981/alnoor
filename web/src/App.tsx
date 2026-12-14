@@ -7,6 +7,7 @@ import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { ClassDetailPage, ClassListPage, NewClassPage } from './pages/ClassPages'
 import { DashboardPage } from './pages/DashboardPage'
 import { StudentsPage } from './pages/StudentsPage'
+import { LessonsPage } from './lessons/LessonsPage'
 import { LoginPage } from './pages/LoginPage'
 
 // Phase 2 proof of concept. import.meta.env.DEV is false in production builds, so this code is not bundled there.
@@ -64,6 +65,7 @@ function App() {
             <Route path="/classes/new" element={<NewClassPage />} />
             <Route path="/classes/:classId" element={<ClassDetailPage />} />
             <Route path="/students" element={<StudentsPage />} />
+            <Route path="/students/:studentId/lessons" element={<LessonsPage />} />
             <Route path="/students/:studentId/attendance" element={<StudentAttendancePage />} />
             <Route path="/sessions/:sessionId/attendance" element={<SessionAttendancePage />} />
             <Route
