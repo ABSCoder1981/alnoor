@@ -86,13 +86,60 @@ describe('StudentsPage', () => {
     await userEvent.type(screen.getByLabelText(/Phone number/), '98000 00001')
     await userEvent.click(screen.getByRole('button', { name: 'Add student' }))
 
-    const notice = await screen.findByRole('status')
+    const notice = await screen.findByRole('dialog')
     expect(within(notice).getByRole('heading').textContent).toBe('Temporary password for Aisha Khan')
     expect(created!.phoneNumber).toBe('+919800000001')
     expect(within(notice).getByText(created!.temporaryPassword)).toBeTruthy()
 
     await userEvent.click(within(notice).getByRole('button', { name: 'Done' }))
     expect(screen.queryByText(created!.temporaryPassword)).toBeNull()
+  })
+
+  it('resets a password and shows it in a dialog, ready to send to the student', async () => {
+    let sent = ''
+    const { calls } = renderWithApi(<StudentsPage />, {
+      handlers: {
+        'GET /api/students': () => json(200, [student]),
+        'POST /api/students/s1/reset-password': (init) => {
+          sent = JSON.parse(String(init.body)).temporaryPassword
+          return new Response(null, { status: 204 })
+        },
+      },
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset password' }))
+
+    const shown = await screen.findByRole('dialog', { name: 'Temporary password for Aisha Khan' })
+    expect(within(shown).getByText(sent)).toBeTruthy()
+    const link = within(shown).getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href')!
+    expect(link).toContain('https://wa.me/919800000001?')
+    expect(decodeURIComponent(link)).toContain(`Password: ${sent}`)
+    await vi.waitFor(() => expect(calls('GET /api/students')).toHaveLength(2)) // The list shows "Temporary password".
+
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
+    await userEvent.click(within(shown).getByRole('button', { name: 'Copy password' }))
+    expect(writeText).toHaveBeenCalledWith(sent)
+    expect(await within(shown).findByText('Password copied.')).toBeTruthy()
+    await userEvent.click(within(shown).getByRole('button', { name: 'Copy password' }))
+    expect(await within(shown).findByText(/Could not copy/)).toBeTruthy()
+  })
+
+  it('shows no password when the reset fails', async () => {
+    renderWithApi(<StudentsPage />, {
+      handlers: {
+        'GET /api/students': () => json(200, [student]),
+        'POST /api/students/s1/reset-password': () => json(500, {}),
+      },
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset password' }))
+
+    await vi.waitFor(() => expect(dialog.querySelector('.error')).toBeTruthy())
+    expect(screen.queryByText(/Temporary password for/)).toBeNull()
   })
 
   it('asks for confirmation before deactivating', async () => {

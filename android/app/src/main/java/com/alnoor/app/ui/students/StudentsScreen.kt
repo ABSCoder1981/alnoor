@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -59,7 +61,6 @@ import com.alnoor.app.ui.common.ScreenHeader
 import com.alnoor.app.ui.common.SecondaryButton
 import com.alnoor.app.ui.common.StatusPill
 import com.alnoor.app.ui.common.TonalButton
-import com.alnoor.app.ui.theme.SubtleGold
 import com.alnoor.app.ui.common.ErrorMessage
 import com.alnoor.app.ui.common.Formats
 import com.alnoor.app.ui.common.Load
@@ -160,7 +161,6 @@ fun StudentsScreen(
     onAttendance: (studentId: String, name: String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
     val students by viewModel.students.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
@@ -171,23 +171,6 @@ fun StudentsScreen(
         ScreenHeader(title = stringResource(R.string.nav_students), onBack = onBack)
         PrimaryButton(stringResource(R.string.students_add), onClick = { dialog = StudentDialog.Add }, icon = R.drawable.ic_person_add, modifier = Modifier.fillMaxWidth())
 
-        // The temporary password, shown once (PRD 10.5): gold card so it stands out.
-        shown?.let { s ->
-            GlassCard(highlight = SubtleGold) {
-                Text(stringResource(R.string.students_temp_title, s.name), style = MaterialTheme.typography.titleMedium)
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
-                    Text(s.password, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                }
-                Text(stringResource(R.string.students_temp_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PrimaryButton(
-                    stringResource(R.string.students_whatsapp),
-                    onClick = { WhatsApp.send(context, s.phone, WhatsApp.signInMessage(s.name, s.phone, s.password, appDownloadUrl)) },
-                    icon = R.drawable.ic_send,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                SecondaryButton(stringResource(R.string.done), onClick = viewModel::clearShown, icon = R.drawable.ic_check_circle, modifier = Modifier.fillMaxWidth())
-            }
-        }
         error?.let { ErrorMessage(it) }
 
         OutlinedTextField(
@@ -239,6 +222,8 @@ fun StudentsScreen(
         }
     }
 
+    shown?.let { TemporaryPasswordDialog(it, appDownloadUrl, onDone = viewModel::clearShown) }
+
     when (val d = dialog) {
         StudentDialog.Add -> StudentFormDialog(null, onDismiss = { dialog = null }) { name, phone -> viewModel.create(name, phone) { dialog = null } }
         is StudentDialog.Edit -> StudentFormDialog(d.student, onDismiss = { dialog = null }) { name, phone -> viewModel.update(d.student, name, phone) { dialog = null } }
@@ -259,6 +244,37 @@ fun StudentsScreen(
         )
         null -> Unit
     }
+}
+
+/**
+ * The temporary password, shown once (PRD 10.5). A dialog, so it is visible wherever the teacher has scrolled to (it
+ * used to be a card at the top of the list). It cannot be shown again, so only Done closes it.
+ */
+@Composable
+private fun TemporaryPasswordDialog(shown: ShownPassword, appDownloadUrl: String, onDone: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDone,
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        title = { Text(stringResource(R.string.students_temp_title, shown.name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+                    SelectionContainer {
+                        Text(shown.password, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                    }
+                }
+                Text(stringResource(R.string.students_temp_body))
+                PrimaryButton(
+                    stringResource(R.string.students_whatsapp),
+                    onClick = { WhatsApp.send(context, shown.phone, WhatsApp.signInMessage(shown.name, shown.phone, shown.password, appDownloadUrl)) },
+                    icon = R.drawable.ic_send,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.done)) } },
+    )
 }
 
 /** Add (student == null) or edit a student. New students use the country-code picker; edits take a full number. */

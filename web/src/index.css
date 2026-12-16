@@ -645,11 +645,6 @@ input[type='checkbox'] {
   background: #fdf8e8;
 }
 
-.card.notice {
-  border-radius: var(--radius-lg);
-  border-left: 6px solid var(--color-accent);
-}
-
 .temp-password {
   display: inline-block;
   padding: 0.5rem 1rem;

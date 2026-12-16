@@ -217,7 +217,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-LSN-01 | Lesson notes (2026-12-14): the teacher notes surah (1–114), optional ayah range and remarks (≤ 500) for their own student, and can delete their own notes. The student reads only their own notes. Surah names only, no Quran text. | S |
 | FR-CLS-08 | Homework note (2026-12-14): the class teacher writes "Next lesson" (≤ 300); teacher and enrolled students see it on the class card. | S |
 | FR-NTF-01 | Class reminder (2026-12-14): the Android app sets an alarm on the phone 10 minutes before each weekly class time. Works offline and after a restart; times refresh when the home screen loads; removed on sign-out. Needs the notification permission. | S |
-| FR-AUTH-14 | Send on WhatsApp (2026-12-14): after adding a student or resetting a password, one tap opens WhatsApp on that number with the phone number, temporary password and app link filled in. The teacher presses Send; the server sends nothing. | S |
+| FR-AUTH-14 | Send on WhatsApp (2026-12-14): after adding a student or resetting a password, one tap opens WhatsApp on that number with the phone number, temporary password and app link filled in. The teacher presses Send; the server sends nothing. The password opens in a dialog in the middle of the screen (2026-12-16), closed only with Done; it used to be a card at the top of the list that a scrolled-down teacher did not see. | S |
 
 ### 7.5 Attendance
 

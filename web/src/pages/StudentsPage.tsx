@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { errorText } from '../api/client'
 import { studentsApi } from '../api/endpoints'
@@ -45,6 +45,7 @@ export function StudentsPage() {
     onSuccess: (shown) => {
       setPending(null)
       setShownPassword(shown)
+      void refresh()
     },
   })
 
@@ -52,7 +53,7 @@ export function StudentsPage() {
     <>
       <AddStudentCard onCreated={(shown) => { setShownPassword(shown); void refresh() }} />
 
-      {shownPassword && <TemporaryPasswordNotice {...shownPassword} onDone={() => setShownPassword(null)} />}
+      {shownPassword && <TemporaryPasswordDialog {...shownPassword} onDone={() => setShownPassword(null)} />}
 
       <section className="card">
         <h2>Students</h2>
@@ -127,29 +128,58 @@ export function StudentsPage() {
         onCancel={() => setPending(null)}
         onConfirm={() => pending && reset.mutate(pending.student)}
       >
-        <p>A new temporary password is created and shown once, and they are signed out everywhere.</p>
+        <p>A new temporary password is created and shown to you next, ready to send on WhatsApp. They are signed out everywhere.</p>
         {reset.error && <p className="error">{errorText(reset.error)}</p>}
       </ConfirmDialog>
     </>
   )
 }
 
-function TemporaryPasswordNotice({ name, phone, password, onDone }: Shown & { onDone: () => void }) {
+/**
+ * A modal, so it is visible wherever the teacher has scrolled to (it used to be a card at the top of the page, out of
+ * sight when resetting a student further down). The password cannot be shown again, so only Done closes it, not Escape.
+ */
+function TemporaryPasswordDialog({ name, phone, password, onDone }: Shown & { onDone: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [copyResult, setCopyResult] = useState<string | null>(null)
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog || dialog.open) return
+    // Browsers let a repeated Escape/Back close a dialog even when onCancel prevents it; closedby="none" does not.
+    dialog.setAttribute('closedby', 'none')
+    if (typeof dialog.showModal === 'function') dialog.showModal()
+    else dialog.setAttribute('open', '') // Test environments without showModal.
+  }, [])
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(password)
+      setCopyResult('Password copied.')
+    } catch {
+      setCopyResult('Could not copy. Write the password down or send it on WhatsApp.')
+    }
+  }
+
   const message = signInMessage(name, phone, password, `${config.apiBaseUrl}/api/app/download`)
   return (
-    <section className="card notice" role="status">
-      <h2>Temporary password for {name}</h2>
+    <dialog ref={ref} className="dialog" aria-labelledby="temp-password-title" onCancel={(e) => e.preventDefault()} onClose={onDone}>
+      <h2 id="temp-password-title">Temporary password for {name}</h2>
       <p className="temp-password">{password}</p>
       <p>Share it privately with the student or their parent. It is shown only now.</p>
-      <div className="actions">
+      <p className="muted" role="status">{copyResult}</p>
+      <div className="dialog-actions">
         <a className="button" href={whatsAppLink(phone, message)} target="_blank" rel="noreferrer noopener">
           Send on WhatsApp
         </a>
+        <button type="button" className="secondary" onClick={() => void copy()}>
+          Copy password
+        </button>
         <button type="button" className="secondary" onClick={onDone}>
           Done
         </button>
       </div>
-    </section>
+    </dialog>
   )
 }
 

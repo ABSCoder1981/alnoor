@@ -146,7 +146,7 @@
     <string name="students_deactivate">Deactivate</string>
     <string name="students_activate">Activate</string>
     <string name="students_deactivate_body">They are signed out everywhere, cannot sign in or join classes, and are removed from any live class.</string>
-    <string name="students_reset_body">A new temporary password is created and shown once. They are signed out everywhere.</string>
+    <string name="students_reset_body">A new temporary password is created and shown to you next, ready to send on WhatsApp. They are signed out everywhere.</string>
     <string name="students_temp_title">Temporary password for %1$s</string>
     <string name="students_temp_body">Share it privately with the student or their parent. It is shown only now.</string>
     <string name="students_edit_phone">Phone (with country code, e.g. +919800000000)</string>
