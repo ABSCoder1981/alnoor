@@ -4,6 +4,7 @@
 #   bash configure.sh --api-host api.example.com --web-origin https://app.example.com
 #   bash configure.sh --api-host alnoor.tail1234.ts.net --web-origin https://alnoor.pages.dev   # home, Tailscale Funnel
 #   bash configure.sh --change-livekit          # new LiveKit key/secret (e.g. after rotating them)
+#   bash configure.sh --push-key /tmp/key.json  # Firebase service account key, so a class start calls the students
 # The database password and token signing key are generated here and never shown. The LiveKit secret is typed
 # at a hidden prompt. Existing values are kept: the database password in particular must never change after
 # the database was created with it.
@@ -11,12 +12,13 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-api_host="" web_origin="" change_livekit=0
+api_host="" web_origin="" change_livekit=0 push_key=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --api-host) api_host="$2"; shift 2 ;;
     --web-origin) web_origin="$2"; shift 2 ;;
     --change-livekit) change_livekit=1; shift ;;
+    --push-key) push_key="$2"; shift 2 ;;
     *) die "Unknown option $1" ;;
   esac
 done
@@ -30,6 +32,13 @@ LIVEKIT_API_KEY="$(get LIVEKIT_API_KEY)"
 LIVEKIT_API_SECRET="$(get LIVEKIT_API_SECRET)"
 POSTGRES_PASSWORD="$(get POSTGRES_PASSWORD)"
 JWT_SIGNING_KEY="$(get JWT_SIGNING_KEY)"
+FCM_SERVICE_ACCOUNT_B64="$(get FCM_SERVICE_ACCOUNT_B64)"
+if [ -n "$push_key" ]; then
+  # Checked here, because the API refuses to start with a broken key.
+  grep -q '"type": *"service_account"' "$push_key" && grep -q 'BEGIN PRIVATE KEY' "$push_key" \
+    || die "$push_key is not a Firebase service account key file; nothing was changed."
+  FCM_SERVICE_ACCOUNT_B64="$(base64 -w0 "$push_key")"
+fi
 
 [ -n "$API_HOST" ] || read -r -p "API host (a domain, the server IP address, or the home server's *.ts.net name): " API_HOST
 [ -n "$WEB_ORIGIN" ] || read -r -p "Web app address (e.g. https://alnoor.pages.dev): " WEB_ORIGIN
@@ -73,6 +82,7 @@ WEB_ORIGIN=$WEB_ORIGIN
 LIVEKIT_URL=$LIVEKIT_URL
 LIVEKIT_API_KEY=$LIVEKIT_API_KEY
 LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET
+FCM_SERVICE_ACCOUNT_B64=$FCM_SERVICE_ACCOUNT_B64
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 JWT_SIGNING_KEY=$JWT_SIGNING_KEY
 EOF

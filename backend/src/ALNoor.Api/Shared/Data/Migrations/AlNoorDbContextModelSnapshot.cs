@@ -384,6 +384,37 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.PushDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SessionFamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("PushDevices");
+                });
+
             modelBuilder.Entity("ALNoor.Api.Shared.Data.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -772,6 +803,15 @@ namespace ALNoor.Api.Shared.Data.Migrations
                     b.HasOne("ALNoor.Api.Shared.Data.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.PushDevice", b =>
+                {
+                    b.HasOne("ALNoor.Api.Shared.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -66,6 +66,9 @@ interface AlNoorService {
     @POST("api/students/{id}/reset-password")
     suspend fun resetPassword(@Path("id") id: String, @Body body: ResetPasswordRequest): Response<Unit>
 
+    @PUT("api/push/device")
+    suspend fun registerPushDevice(@Body body: PushDeviceRequest): Response<Unit>
+
     @POST("api/classes/{id}/sessions")
     suspend fun startSession(@Path("id") classId: String, @Body body: EmptyBody = EmptyBody()): Response<Session>
 

@@ -66,6 +66,10 @@ data class StudentStatusRequest(val isActive: Boolean)
 @Serializable
 data class ResetPasswordRequest(val temporaryPassword: String)
 
+/** Where this phone can be called when a class starts. */
+@Serializable
+data class PushDeviceRequest(val token: String)
+
 @Serializable
 data class Session(
     val id: String,

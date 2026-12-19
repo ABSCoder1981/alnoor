@@ -40,6 +40,7 @@ real phones. "Automated" tests run in CI on every push; "Emulator" means checked
 | T28 | Teacher offline 2 min | 🟡 | Automated: class stays live (ends only after 10 min) | Teacher rejoins the same class |
 | T29 | Teacher never returns | ✅ | Automated; Emulator 2026-11-29 (ended on time, attendance final) | – |
 | T30 | Password guessing | ✅ | Automated: lockout after 5 tries + 429 rate limit | – |
+| T30c | Class call | 🟡 | Automated: who is called, and the request sent to Firebase. Emulator (2026-12-19, message delivered by hand): pop-up, Cancel, Join, app closed and phone locked with a PIN, no answer, signed out | With the real Firebase project on real phones, incl. Xiaomi/Samsung battery saving: app closed, phone locked |
 | T31 | Device set | ⬜ | – | At least: 1 low-end (2–3 GB RAM), 2 mid-range, 1 recent; Android 9–15+; Samsung + Xiaomi/Redmi + one other |
 
 ## How to run the manual tests

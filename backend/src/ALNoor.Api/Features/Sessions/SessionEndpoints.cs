@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using ALNoor.Api.Features.Classes;
 using ALNoor.Api.Features.LiveKit;
+using ALNoor.Api.Features.Push;
 using ALNoor.Api.Shared.Audit;
 using ALNoor.Api.Shared.Data;
 using ALNoor.Api.Shared.Security;
@@ -39,7 +40,7 @@ internal static class SessionEndpoints
 
     private static async Task<IResult> StartAsync(
         Guid classId, AlNoorDbContext db, CurrentUser current, ILiveKitRoomService rooms, AuditLogger audit,
-        TimeProvider time, ILoggerFactory logs, CancellationToken ct)
+        ClassCallService calls, TimeProvider time, ILoggerFactory logs, CancellationToken ct)
     {
         var cls = await db.Classes.SingleOrDefaultAsync(c => c.Id == classId && c.TeacherId == current.Id, ct);
         if (cls is null)
@@ -85,6 +86,7 @@ internal static class SessionEndpoints
             return TypedResults.Ok(ToDto(winner!, cls.Title));
         }
 
+        calls.Enqueue(session.Id, cls.TenantId); // Rings the students' phones; only for a new session, not when returning to it.
         return TypedResults.Created($"/api/sessions/{session.Id}", ToDto(session, cls.Title));
     }
 

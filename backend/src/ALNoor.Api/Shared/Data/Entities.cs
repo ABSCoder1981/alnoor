@@ -87,6 +87,21 @@ public sealed class RefreshToken
     public uint Version { get; set; }
 }
 
+/// <summary>
+/// Where a student's phone can be called when a class starts (PRD FR-NTF-02): its Firebase token and the sign-in
+/// (refresh-token family) it was registered with. Only used while that sign-in is valid.
+/// </summary>
+public sealed class PushDevice
+{
+    public const int MaxTokenLength = 1000;
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid UserId { get; set; }
+    public required string Token { get; set; }
+    public Guid SessionFamilyId { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 public sealed class AuditLog
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

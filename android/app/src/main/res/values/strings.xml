@@ -294,4 +294,8 @@
     <string name="reminder_title">Class in %1$d minutes</string>
     <string name="classroom_highlight">Highlight</string>
     <string name="classroom_highlight_stop">Stop highlight</string>
+    <!-- Incoming class call (owner request 2026-12-19). -->
+    <string name="call_channel">Class calls</string>
+    <string name="call_title">Your class has started</string>
+    <string name="call_join">Join</string>
 </resources>

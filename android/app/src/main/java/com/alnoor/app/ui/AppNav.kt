@@ -54,6 +54,14 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
         if (container.classroom.isActive && id != null) nav.navigate(classroomRoute(id, classroomState.classTitle))
     }
 
+    // Join on an incoming class call: straight into the classroom, also when the app was closed.
+    val joining by container.calls.joining.collectAsStateWithLifecycle()
+    LaunchedEffect(joining) {
+        val call = joining ?: return@LaunchedEffect
+        container.calls.joinHandled()
+        nav.navigate(classroomRoute(call.sessionId, call.classTitle)) { popUpTo("home") }
+    }
+
     NavHost(navController = nav, startDestination = "home") {
         composable("home") {
             val vm: HomeViewModel = viewModel { HomeViewModel(api) }

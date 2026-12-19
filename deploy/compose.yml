@@ -49,6 +49,8 @@ services:
       LiveKit__Url: ${LIVEKIT_URL:?Set LIVEKIT_URL}
       LiveKit__ApiKey: ${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}
       LiveKit__ApiSecret: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}
+      # Optional: calls to students' phones when a class starts (Firebase). Empty = off. Set by configure.sh --push-key.
+      Push__ServiceAccountBase64: ${FCM_SERVICE_ACCOUNT_B64:-}
       Cors__AllowedOrigins__0: ${WEB_ORIGIN:?Set WEB_ORIGIN}
       # Trust X-Forwarded-For only from Caddy's network (see the "web" network below).
       ReverseProxy__KnownNetworks__0: 172.30.0.0/24

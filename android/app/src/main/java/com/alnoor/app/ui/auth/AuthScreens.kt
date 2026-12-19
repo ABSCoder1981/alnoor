@@ -67,10 +67,14 @@ import androidx.compose.ui.graphics.Color
 @Composable
 fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
     val session by viewModel.session.collectAsStateWithLifecycle()
-    // Signed out: this phone must no longer remind about that person's classes.
+    // Signed out: this phone must no longer remind about that person's classes, or ring for them.
     val context = LocalContext.current
     LaunchedEffect(session) {
-        if (session is SessionState.SignedOut) ClassReminders.clear(context.applicationContext)
+        if (session is SessionState.SignedOut) {
+            ClassReminders.clear(context.applicationContext)
+            container.calls.clear()
+        }
+        if ((session as? SessionState.SignedIn)?.user?.isTeacher == false) container.push.register()
     }
     GlassBackground {
     Scaffold(containerColor = Color.Transparent) { padding ->

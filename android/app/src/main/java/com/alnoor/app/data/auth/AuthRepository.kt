@@ -77,6 +77,9 @@ class AuthRepository(
         return body.user
     }
 
+    /** Someone is signed in on this phone (no network needed). */
+    suspend fun hasStoredSession(): Boolean = tokenStore.get() != null
+
     /** Restores the session at app start. Returns null if signed out; throws [ApiException] when offline. */
     suspend fun restore(): AuthUser? = refreshMutex.withLock { refreshLocked() }
 

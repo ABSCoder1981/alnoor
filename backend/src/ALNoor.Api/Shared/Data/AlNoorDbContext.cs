@@ -14,6 +14,7 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Class> Classes => Set<Class>();
     public DbSet<ClassSchedule> ClassSchedules => Set<ClassSchedule>();
@@ -66,6 +67,15 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
             e.HasIndex(x => x.FamilyId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             // Tokens belong to a user; filter through the user so tenant isolation also applies here.
+            e.HasQueryFilter(x => Users.Any(u => u.Id == x.UserId));
+        });
+
+        modelBuilder.Entity<PushDevice>(e =>
+        {
+            e.Property(x => x.Token).HasMaxLength(PushDevice.MaxTokenLength);
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.HasIndex(x => x.Token).IsUnique();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => Users.Any(u => u.Id == x.UserId));
         });
 

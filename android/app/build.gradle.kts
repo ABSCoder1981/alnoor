@@ -1,4 +1,6 @@
-﻿plugins {
+﻿import groovy.json.JsonSlurper
+
+plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
@@ -13,6 +15,23 @@ val releaseApiBaseUrl = releaseSetting("ALNOOR_API_BASE_URL") ?: ""
 require(releaseApiBaseUrl.isEmpty() || releaseApiBaseUrl.startsWith("https://")) {
     "ALNOOR_API_BASE_URL must start with https:// (release builds allow HTTPS only)."
 }
+
+// Firebase project for class calls (PRD FR-NTF-02). The file holds public identifiers, not secrets. Without it the app
+// is built with class calls off. Read here instead of with Google's Gradle plugin, which fails when the file is missing.
+val firebase: Map<String, String> = file("google-services.json").takeIf { it.exists() }?.let { json ->
+    val root = JsonSlurper().parse(json) as Map<*, *>
+    val project = root["project_info"] as Map<*, *>
+    val client = (root["client"] as List<*>).map { it as Map<*, *> }.firstOrNull {
+        val info = it["client_info"] as Map<*, *>
+        (info["android_client_info"] as Map<*, *>)["package_name"] == "com.alnoor.app"
+    } ?: error("google-services.json has no Android app with the package name com.alnoor.app.")
+    mapOf(
+        "FIREBASE_APP_ID" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString(),
+        "FIREBASE_API_KEY" to ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"].toString(),
+        "FIREBASE_PROJECT_ID" to project["project_id"].toString(),
+        "FIREBASE_SENDER_ID" to project["project_number"].toString(),
+    )
+}.orEmpty()
 
 android {
     namespace = "com.alnoor.app"
@@ -31,6 +50,9 @@ android {
         // Each release needs a higher versionCode, or phones refuse to install it over the old one.
         versionCode = releaseSetting("ALNOOR_VERSION_CODE")?.toInt() ?: 1
         versionName = releaseSetting("ALNOOR_VERSION_NAME") ?: "0.1.0"
+        listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID").forEach {
+            buildConfigField("String", it, "\"${firebase[it].orEmpty()}\"")
+        }
     }
 
     signingConfigs {
@@ -93,6 +115,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.tink.android)
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)

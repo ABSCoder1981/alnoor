@@ -43,6 +43,12 @@ public sealed class PrivacyTests(DatabaseApiFixture fx) : IClassFixture<Database
         var teacherPhone = await fx.CreateTeacherAsync();
         using var teacher = await fx.ClientForAsync(teacherPhone);
         var student = await fx.CreateActiveStudentAsync(teacher, "Delete Me");
+        using (var phone = await fx.ClientForAsync(student.Phone))
+        {
+            using var register = await phone.PutAsJsonAsync("/api/push/device", new { token = $"fcm-token-{Guid.NewGuid():N}" }, Ct);
+            Assert.Equal(HttpStatusCode.NoContent, register.StatusCode);
+        }
+
         using var create = await teacher.PostAsJsonAsync("/api/classes", new { title = "Privacy", timeZoneId = "Asia/Kolkata", defaultDurationMinutes = 60, schedule = Array.Empty<object>() }, Ct);
         var classId = (await create.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
         (await teacher.PostAsJsonAsync($"/api/classes/{classId}/students", new { studentIds = new[] { student.Id } }, Ct)).Dispose();
@@ -83,6 +89,7 @@ public sealed class PrivacyTests(DatabaseApiFixture fx) : IClassFixture<Database
         Assert.False(await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id == id, Ct));
         Assert.False(await db.AttendanceRecords.IgnoreQueryFilters().AnyAsync(a => a.StudentId == id, Ct));
         Assert.False(await db.ClassStudents.IgnoreQueryFilters().AnyAsync(e => e.StudentId == id, Ct));
+        Assert.False(await db.PushDevices.IgnoreQueryFilters().AnyAsync(d => d.UserId == id, Ct));
         Assert.False(await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(t => t.UserId == id, Ct));
         Assert.False(await db.WebhookEvents.AnyAsync(w => w.ParticipantIdentity == id.ToString(), Ct));
         var remaining = await db.AuditLogs.Where(a => a.ActorUserId == id || a.EntityId == id).Select(a => a.Action).ToListAsync(Ct);

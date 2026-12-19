@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import com.alnoor.app.call.ClassCalls
+import com.alnoor.app.call.PushRegistration
 import com.alnoor.app.data.api.AlNoorApi
 import com.alnoor.app.data.auth.AuthRepository
 import com.alnoor.app.data.auth.EncryptedRefreshTokenStore
@@ -41,6 +43,12 @@ class AppContainer(context: Context, application: Application) {
 
     val classroom = ClassroomManager(application, api)
 
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** The teacher started a class: this phone rings (PRD FR-NTF-02). */
+    val calls = ClassCalls(context.applicationContext, mainScope)
+    val push = PushRegistration(context.applicationContext, auth, api, mainScope)
+
     /** "Please update" (PRD FR-APP-01). Off in debug builds: they are signed with another key than the published APK. */
     val updater = AppUpdater(
         baseUrl = { apiBaseUrl },
@@ -48,7 +56,7 @@ class AppContainer(context: Context, application: Application) {
         downloadDir = File(context.filesDir, "update"),
         installer = PackageApkInstaller(context.applicationContext),
         canInstallPackages = { context.packageManager.canRequestPackageInstalls() },
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        scope = mainScope,
         enabled = !BuildConfig.DEBUG,
     )
 

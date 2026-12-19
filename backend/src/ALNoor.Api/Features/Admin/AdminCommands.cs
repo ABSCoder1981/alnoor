@@ -144,6 +144,7 @@ internal static class AdminCommands
         var enrollments = await db.ClassStudents.IgnoreQueryFilters().Where(e => e.StudentId == id).ExecuteDeleteAsync();
         await db.SessionParticipantBlocks.IgnoreQueryFilters().Where(b => b.UserId == id).ExecuteDeleteAsync();
         await db.LessonNotes.IgnoreQueryFilters().Where(n => n.StudentId == id).ExecuteDeleteAsync();
+        await db.PushDevices.IgnoreQueryFilters().Where(d => d.UserId == id).ExecuteDeleteAsync();
         await db.RefreshTokens.IgnoreQueryFilters().Where(t => t.UserId == id).ExecuteDeleteAsync();
         await db.WebhookEvents.Where(w => w.ParticipantIdentity == identity).ExecuteDeleteAsync();
         await db.AuditLogs.Where(a => a.ActorUserId == id || (a.EntityType == nameof(User) && a.EntityId == id)).ExecuteDeleteAsync();

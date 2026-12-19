@@ -162,7 +162,7 @@ private fun ReminderSetup(classes: Load<List<ClassSummary>>) {
     LaunchedEffect(list) {
         if (list == null) return@LaunchedEffect
         ClassReminders.update(context.applicationContext, list)
-        if (!asked && Build.VERSION.SDK_INT >= 33 && list.any { it.schedule.isNotEmpty() } &&
+        if (!asked && Build.VERSION.SDK_INT >= 33 && list.isNotEmpty() &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             asked = true

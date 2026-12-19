@@ -136,7 +136,7 @@ The first deployment is one teacher (the founder's wife) with her existing stude
 
 ### 6.2 Out of scope (V1)
 
-Chat beyond in-class comments (comments added 2026-12-11), file sharing, screen sharing, recording (of any kind, including diagnostics), Quran text/content libraries, recitation management beyond simple lesson notes (notes added 2026-12-14), OTP/SMS, public self-registration, push notifications, payments, multi-teacher/multi-organization features, admin dashboard, custom branding, calendar scheduling and server-sent reminders (the phone itself reminds 10 minutes before class, added 2026-12-14), iOS app, student web app.
+Chat beyond in-class comments (comments added 2026-12-11), file sharing, screen sharing, recording (of any kind, including diagnostics), Quran text/content libraries, recitation management beyond simple lesson notes (notes added 2026-12-14), OTP/SMS, public self-registration, push notifications other than the class call (FR-NTF-02, added 2026-12-19), payments, multi-teacher/multi-organization features, admin dashboard, custom branding, calendar scheduling and server-sent reminders (the phone itself reminds 10 minutes before class, added 2026-12-14), iOS app, student web app.
 
 ### 6.3 One Android app or two?
 
@@ -185,7 +185,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-SES-02 | Only one live session per class at a time. Starting again returns the existing live session. | M |
 | FR-SES-03 | Teacher ends the session for everyone; the LiveKit room is closed; all are disconnected and see the "Class ended" screen. | M |
 | FR-SES-04 | Session ends automatically if the room has been empty, or the teacher absent, for longer than the configured timeout (default 10 min). | M |
-| FR-SES-05 | Students' class screen shows "Class is live – Join" when a session is live, otherwise "Waiting for teacher". The screen refreshes automatically (polling every 10 s in V1; no push). | M |
+| FR-SES-05 | Students' class screen shows "Class is live – Join" when a session is live, otherwise "Waiting for teacher". The screen refreshes automatically (polling every 10 s in V1; the class call FR-NTF-02 was added 2026-12-19). | M |
 
 ### 7.4 Live classroom
 
@@ -217,6 +217,7 @@ Priority: **M** = must for V1, **S** = should (V1 if time allows).
 | FR-LSN-01 | Lesson notes (2026-12-14): the teacher notes surah (1–114), optional ayah range and remarks (≤ 500) for their own student, and can delete their own notes. The student reads only their own notes. Surah names only, no Quran text. | S |
 | FR-CLS-08 | Homework note (2026-12-14): the class teacher writes "Next lesson" (≤ 300); teacher and enrolled students see it on the class card. | S |
 | FR-NTF-01 | Class reminder (2026-12-14): the Android app sets an alarm on the phone 10 minutes before each weekly class time. Works offline and after a restart; times refresh when the home screen loads; removed on sign-out. Needs the notification permission. | S |
+| FR-NTF-02 | Class call (owner request 2026-12-19): when the teacher starts a class, the phones of its enrolled students ring like a phone call for up to 45 seconds with **Join** and **Cancel**, also when the app is closed or the phone is locked. Join opens the classroom directly (a locked phone asks for its PIN first; the server still checks that the student may enter). Cancel only stops the ringing; the class stays open on the home screen. Returning to a class that is already live does not ring again. Only the phone where the student is signed in rings; a student already in a class is not disturbed. Needs the notification permission, internet and Google Play services; without them the student sees "Class is live" in the app as before. | S |
 | FR-AUTH-14 | Send on WhatsApp (2026-12-14): after adding a student or resetting a password, one tap opens WhatsApp on that number with the phone number, temporary password and app link filled in. The teacher presses Send; the server sends nothing. The password opens in a dialog in the middle of the screen (2026-12-16), closed only with Done; it used to be a card at the top of the list that a scrolled-down teacher did not see. | S |
 
 ### 7.5 Attendance
@@ -413,6 +414,8 @@ Dashboard → Students → **Add student** (name, phone, temporary password show
 > **Change 2026-12-11 (owner decisions):** (1) **End class** asks for confirmation right next to its button (web: above it; Android: under it) instead of in a box at the end of the page; all web confirmation boxes now open centred on screen. (2) Every password box on the change-password screen has Show/Hide. (3) A temporary password no longer forces a password change (FR-AUTH-09); the "Temporary password" label stays on the teacher's student list. (4) Raise hand (FR-LIVE-16) and comments in class (FR-LIVE-17). On Android the class bar is Mic, Camera, Hand (students) or People (teacher), Chat, More (Flip camera, Audio only), Leave. (5) The home screen shows the logo large at the top, with the classes and Sign out lower down, filling the screen.
 
 > **Change 2026-12-14 (owner decisions):** five additions, see FR-LIVE-18, FR-LSN-01, FR-CLS-08, FR-NTF-01 and FR-AUTH-14: highlight the reciter, lesson notes, homework note, class reminders on the phone, and "Send on WhatsApp" for a sign-in. The student home has "My lessons"; a student card has Lessons beside Attendance.
+
+> **Change 2026-12-19 (owner request):** starting a class calls the students (FR-NTF-02). Sent through Firebase Cloud Messaging (free), the only way to wake a closed Android app reliably. The server calls Google's HTTP API directly (no extra server library); the app uses `firebase-messaging`. Without the Firebase key and `google-services.json` the feature is off and nothing else changes.
 
 ## 12. System Architecture
 
@@ -794,6 +797,7 @@ erDiagram
 | Attendance | `UNIQUE (SessionId, StudentId)`; `INDEX (StudentId, SessionId)` | No duplicate attendance |
 | AttendanceSegments | `INDEX (AttendanceId)`; partial index `WHERE LeftAt IS NULL` | Find open segment fast |
 | SessionParticipantBlocks | `UNIQUE (SessionId, UserId)` | — |
+| PushDevices | `UNIQUE (UserId)`; `UNIQUE (Token)` | One phone per student, one student per phone |
 | RefreshTokens | `UNIQUE (TokenHash)`; `INDEX (UserId)`; `INDEX (FamilyId)` | Token lookup and family revoke |
 | WebhookEvents | `UNIQUE (EventId)` | Idempotency |
 | AuditLogs | `INDEX (TenantId, CreatedAt DESC)`; `INDEX (EntityType, EntityId)` | — |
@@ -956,6 +960,11 @@ Who may call: the class teacher, or an enrolled student not removed from this se
 - `POST /api/students/{id}/lessons` `{ surah, ayahFrom?, ayahTo?, remarks? }` — a teacher of the student → 201. `DELETE …/lessons/{noteId}` — the teacher who wrote it → 204.
 - `PUT /api/classes/{id}/next-lesson` `{ "text": "≤ 300, empty clears" }` — class teacher → 200 class.
 - Data: table `LessonNotes` (tenant, student, teacher, surah, ayah range, remarks, created) and column `Classes.NextLesson`; a student's notes are deleted with the student.
+
+#### Class call *(added 2026-12-19, FR-NTF-02)*
+- `PUT /api/push/device` `{ "token": "20–1000 chars" }` — student. Registers the Firebase token of the phone in use, replacing the student's earlier phone and any other student on this phone. 204; 400; 403 for teachers.
+- `POST /api/classes/{id}/sessions`: a **new** session (201) also calls the students, in the background: a Firebase problem never delays or fails the start. Message: type, session id and class title; high priority; dropped if not delivered within 60 seconds.
+- Data: table `PushDevices` (student, token, sign-in family, updated). A token is used only while that sign-in is valid, so signing out, a password reset, deactivation or signing in on another phone stops the calls. Tokens Firebase no longer knows are deleted; a student's row is deleted with the student.
 
 ### 16.6 Attendance
 
@@ -1160,6 +1169,7 @@ stateDiagram-v2
 
 - **Data collected:** student full name, phone number, password hash, enrollment, attendance times, technical logs (IP addresses in audit logs). Nothing else.
 - **Data shared with LiveKit:** user id, first name, room name, live media (not stored — no recording). LiveKit's data processing/location terms should be reviewed before public launch.
+- **Data shared with Google (Firebase), since 2026-12-19:** the phone's push token, and for each class call the session id and class title. No names or phone numbers; avoid personal details in class titles. Mention this in the privacy policy.
 - **No recording** of audio/video in V1, including diagnostics.
 - **Minors:** obtain parent/guardian consent before the pilot (M12); parents should know who can see/hear their child (teacher + classmates only).
 - **Privacy policy** and terms required before any public release (and before Play Store listing). India's **Digital Personal Data Protection Act 2023** (and its Rules) requires verifiable parental consent for children's data — get legal advice before going public/SaaS.
@@ -1337,6 +1347,7 @@ Estimates only — confirm from the LiveKit dashboard after the first classes. *
 | T30 | Brute-force login | 1-minute wait after 5 wrong in a row (429 `WAIT_BEFORE_RETRY`), never a lock; 429 rate limit |
 | T30a | Student signs in on a second phone | First phone is signed out at once with "You signed in on another phone"; a teacher stays signed in on both |
 | T30b | New app version published (FR-APP-01) | Installed app shows "New version available" with size and notes; Later hides it until the app is reopened; Update now downloads, verifies and opens Android's install screen; a damaged download is refused; not shown during a live class; a required version has no Later |
+| T30c | Teacher starts a class (FR-NTF-02) | Students' phones ring: app open, app closed, phone locked. Join opens the classroom, Cancel stops the ringing, no answer stops after 45 s; a signed-out phone stays silent |
 | T31 | Devices: at least 1 low-end (2–3 GB RAM), 2 mid-range, 1 recent; Android 9–15+; Samsung + Xiaomi/Redmi + one other brand | All above pass on the agreed core set |
 
 ## 25. Acceptance Criteria (pilot release)
@@ -1405,7 +1416,7 @@ Phase 2 is deliberately early: if audio quality isn't good enough for recitation
 | Payment integration | e.g. Razorpay/Stripe; separate module |
 | Advanced class scheduling | Calendar, rescheduling, cancellations, pre-generated sessions (`Scheduled`/`Cancelled` statuses can be added) |
 | Student self-registration | With approval flow and (likely) OTP |
-| Push notifications | Firebase Cloud Messaging: "Class started", reminders (replaces polling) |
+| Push notifications | Class call added 2026-12-19 (FR-NTF-02); later: other messages (replaces polling) |
 | Advanced attendance reports | Export, trends, parent view |
 | Custom branding | Per-tenant logo/colours |
 | Possible later features (need separate decisions) | Chat, recording with consent, Quran text viewer, iOS app, self-hosted LiveKit |
@@ -1439,7 +1450,7 @@ Phase 2 is deliberately early: if audio quality isn't good enough for recitation
 | A1 | One Android app for both roles (§6.3). |
 | A2 | Only first name (display name) and user id are sent to LiveKit. |
 | A3 | Sessions are created when the teacher taps Start; no pre-generated sessions in V1. |
-| A4 | Students get class-start updates by polling every 10 s while the app is open (no push in V1). |
+| A4 | Students get class-start updates by polling every 10 s while the app is open (the class call FR-NTF-02 was added 2026-12-19). |
 | A5 | ~~Enrollment cap per class = 9~~ – confirmed by Q15. |
 | A6 | Auto-end session after 10 min without teacher/participants. |
 | A7 | Video publishing pauses when the screen is locked. |

@@ -7,6 +7,7 @@ using ALNoor.Api.Features.Classes;
 using ALNoor.Api.Features.Dev;
 using ALNoor.Api.Features.Lessons;
 using ALNoor.Api.Features.LiveKit;
+using ALNoor.Api.Features.Push;
 using ALNoor.Api.Features.Sessions;
 using ALNoor.Api.Features.Students;
 using ALNoor.Api.Features.Usage;
@@ -55,6 +56,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddLiveKit(builder.Configuration);
+builder.Services.AddPush(builder.Configuration);
 builder.Services.AddOpenApi();
 
 // --- Authentication (PRD 17) ---------------------------------------------------
@@ -217,6 +219,7 @@ app.MapClassEndpoints();
 app.MapSessionEndpoints();
 app.MapClassroomInteractionEndpoints();
 app.MapLessonEndpoints();
+app.MapPushEndpoints();
 app.MapAttendanceEndpoints();
 app.MapUsageEndpoints();
 app.MapAppReleaseEndpoints();

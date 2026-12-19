@@ -1,4 +1,5 @@
 using ALNoor.Api.Features.LiveKit;
+using ALNoor.Api.Features.Push;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -22,6 +23,9 @@ public sealed class ApiFactory(string connectionString, string environment = "Te
 
     /// <summary>In-memory LiveKit used by this API instance (replaces the real RoomService client).</summary>
     public FakeLiveKitRoomService Rooms { get; } = new();
+
+    /// <summary>Class calls made by this API instance (replaces Firebase).</summary>
+    public FakePushSender Push { get; } = new();
 
     /// <summary>Base64 of 48 fixed bytes; test-only signing key.</summary>
     public static readonly string JwtSigningKey = Convert.ToBase64String(Enumerable.Range(1, 48).Select(i => (byte)i).ToArray());
@@ -56,7 +60,7 @@ public sealed class ApiFactory(string connectionString, string environment = "Te
         }
 
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(settings));
-        builder.ConfigureTestServices(services => services.AddSingleton<ILiveKitRoomService>(Rooms));
+        builder.ConfigureTestServices(services => services.AddSingleton<ILiveKitRoomService>(Rooms).AddSingleton<IPushSender>(Push));
     }
 
     /// <summary>A Npgsql connection string to a port where nothing listens, with a short timeout.</summary>

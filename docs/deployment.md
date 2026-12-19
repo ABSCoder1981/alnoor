@@ -153,6 +153,27 @@ pop-up waits until it ends.
 - **Take back a bad release:** publish the previous APK again with a higher version code (rebuild it; version codes
   only go up), or delete `/opt/alnoor/app-release/latest.json` on the server to stop offering anything.
 
+### Class calls: Firebase (optional, free; PRD FR-NTF-02)
+
+Starting a class makes the students' phones ring. This needs a Firebase project (free Spark plan, no card). Until both
+files below are in place the feature is simply off.
+
+1. <https://console.firebase.google.com> > **Create a project**, e.g. "ALNoor" (Google Analytics: off).
+2. **Add app > Android**, package name `com.alnoor.app`. Download `google-services.json` to `android/app/` and commit it:
+   it holds public identifiers that are inside every APK anyway, not secrets.
+3. **Project settings > Service accounts > Generate new private key.** This file **is a secret**: never commit or send it.
+4. Deploy the server first (section 6), then give it the key and delete the copies:
+
+```powershell
+scp -i $HOME\.ssh\alnoor_oracle <key file>.json ubuntu@<server>:push-key.json
+ssh -i $HOME\.ssh\alnoor_oracle ubuntu@<server> "bash /opt/alnoor/current/deploy/server/configure.sh --push-key ~/push-key.json; shred -u ~/push-key.json; bash /opt/alnoor/current/deploy/server/deploy.sh --restart"
+```
+
+5. Build and publish a new Android version (above). Phones ring only after installing it and opening it once.
+
+To turn calls off: empty `FCM_SERVICE_ACCOUNT_B64` in `/opt/alnoor/.env` and run `deploy.sh --restart`. If the key leaks:
+delete it in Google Cloud > IAM > Service accounts > Keys, then repeat steps 3 and 4.
+
 ## 8. Backups and restore (PRD 22.3, AC-11)
 
 **Status: OFF.** Owner decision 2026-11-30: no backups for the pilot, to keep it simple. Accepted risk: if the server
