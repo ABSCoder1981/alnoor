@@ -18,7 +18,8 @@ public sealed record JoinResponse(
     DateTimeOffset ExpiresAt,
     UserRole Role,
     string RoomName,
-    string Identity);
+    string Identity,
+    bool CanRemind = false);
 
 public sealed record ParticipantDto(
     Guid UserId,

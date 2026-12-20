@@ -143,6 +143,8 @@ internal static class AdminCommands
         var attendance = await db.AttendanceRecords.IgnoreQueryFilters().Where(a => a.StudentId == id).ExecuteDeleteAsync();
         var enrollments = await db.ClassStudents.IgnoreQueryFilters().Where(e => e.StudentId == id).ExecuteDeleteAsync();
         await db.SessionParticipantBlocks.IgnoreQueryFilters().Where(b => b.UserId == id).ExecuteDeleteAsync();
+        await db.SessionReminders.IgnoreQueryFilters().Where(r => r.StudentId == id || r.RungByUserId == id).ExecuteDeleteAsync();
+        await db.Classes.IgnoreQueryFilters().Where(c => c.HelperStudentId == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.HelperStudentId, (Guid?)null));
         await db.LessonNotes.IgnoreQueryFilters().Where(n => n.StudentId == id).ExecuteDeleteAsync();
         await db.PushDevices.IgnoreQueryFilters().Where(d => d.UserId == id).ExecuteDeleteAsync();
         await db.RefreshTokens.IgnoreQueryFilters().Where(t => t.UserId == id).ExecuteDeleteAsync();

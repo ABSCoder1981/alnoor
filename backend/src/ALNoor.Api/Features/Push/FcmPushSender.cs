@@ -8,8 +8,20 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace ALNoor.Api.Features.Push;
 
+/// <summary>Why a phone rings.</summary>
+public enum CallReason
+{
+    ClassStarted,
+
+    /// <summary>Reminder from the teacher.</summary>
+    Teacher,
+
+    /// <summary>Reminder from the class helper.</summary>
+    Helper,
+}
+
 /// <summary>What a phone needs to ring. No names or phone numbers: it passes through Google's servers (PRD 21.2).</summary>
-public sealed record ClassCall(Guid SessionId, string ClassTitle);
+public sealed record ClassCall(Guid SessionId, string ClassTitle, CallReason Reason = CallReason.ClassStarted);
 
 public enum PushResult
 {
@@ -66,6 +78,7 @@ public sealed partial class FcmPushSender(
                         ["type"] = "class_call",
                         ["sessionId"] = call.SessionId.ToString(),
                         ["classTitle"] = call.ClassTitle,
+                        ["reason"] = call.Reason switch { CallReason.Teacher => "teacher", CallReason.Helper => "helper", _ => "started" },
                     },
                     android = new { priority = "HIGH", ttl = "60s" },
                 },

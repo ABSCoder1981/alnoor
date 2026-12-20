@@ -115,6 +115,8 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
             )
         }
         composable("classroom/{sessionId}?title={title}") { entry ->
+            // Entered with the app's own button while the phone was still ringing for the class.
+            LaunchedEffect(Unit) { container.calls.stop() }
             ClassroomScreen(
                 manager = container.classroom,
                 sessionId = entry.arguments?.getString("sessionId").orEmpty(),

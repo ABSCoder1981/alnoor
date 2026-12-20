@@ -63,7 +63,7 @@ class IncomingCallActivity : ComponentActivity() {
         if (intent.action == ACTION_JOIN) return join(call)
 
         setContent {
-            ALNoorTheme { CallScreen(call.classTitle, onJoin = { join(call) }, onCancel = { calls.stop() }) }
+            ALNoorTheme { CallScreen(call, onJoin = { join(call) }, onCancel = { calls.stop() }) }
         }
         // Cancelled (here or on the pop-up) or timed out.
         lifecycleScope.launch { calls.ringing.collect { if (it == null && !answered) finish() } }
@@ -113,7 +113,7 @@ class IncomingCallActivity : ComponentActivity() {
 }
 
 @Composable
-private fun CallScreen(classTitle: String, onJoin: () -> Unit, onCancel: () -> Unit) {
+private fun CallScreen(call: ClassCall, onJoin: () -> Unit, onCancel: () -> Unit) {
     GlassBackground {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -121,8 +121,8 @@ private fun CallScreen(classTitle: String, onJoin: () -> Unit, onCancel: () -> U
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BrandMark(size = 160.dp)
-            Text(stringResource(R.string.call_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
-            Text(classTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(call.reason.title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
+            Text(call.classTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary)
             PrimaryButton(stringResource(R.string.call_join), onClick = onJoin, icon = R.drawable.ic_videocam, large = true, modifier = Modifier.fillMaxWidth())
             SecondaryButton(stringResource(R.string.cancel), onClick = onCancel, icon = R.drawable.ic_close, danger = true, modifier = Modifier.fillMaxWidth())
         }

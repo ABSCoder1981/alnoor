@@ -6,39 +6,55 @@ using Microsoft.EntityFrameworkCore;
 namespace ALNoor.Api.Features.Push;
 
 /// <summary>
-/// Rings the students of a class that just started (PRD FR-NTF-02). Runs in the background: the teacher's Start never
+/// Rings the students of a class that just started (PRD FR-NTF-02), and reminder calls (FR-NTF-03). Runs in the background: the teacher's Start never
 /// waits for, or fails because of, Firebase. Calls still waiting when the server stops are dropped (a late call is useless).
 /// </summary>
 public sealed partial class ClassCallService(
     IServiceScopeFactory scopes, IPushSender push, TimeProvider time, ILogger<ClassCallService> log) : BackgroundService
 {
-    private readonly Channel<(Guid SessionId, Guid TenantId)> _queue = Channel.CreateUnbounded<(Guid, Guid)>(new() { SingleReader = true });
+    /// <param name="OnlyStudents">Null: every enrolled student.</param>
+    private sealed record Job(Guid SessionId, Guid TenantId, IReadOnlyList<Guid>? OnlyStudents, CallReason Reason);
 
-    public void Enqueue(Guid sessionId, Guid tenantId)
+    private readonly Channel<Job> _queue = Channel.CreateUnbounded<Job>(new() { SingleReader = true });
+
+    public void Enqueue(Guid sessionId, Guid tenantId) => Enqueue(new Job(sessionId, tenantId, null, CallReason.ClassStarted));
+
+    public void EnqueueReminder(Guid sessionId, Guid tenantId, IReadOnlyList<Guid> students, CallReason reason) =>
+        Enqueue(new Job(sessionId, tenantId, students, reason));
+
+    private void Enqueue(Job job)
     {
         if (push.IsEnabled)
         {
-            _queue.Writer.TryWrite((sessionId, tenantId));
+            _queue.Writer.TryWrite(job);
         }
     }
+
+    /// <summary>
+    /// Only phones that are still signed in: signing out, a password reset, deactivation or signing in on another
+    /// phone all revoke the sign-in the phone registered with, so it stops ringing without any further step.
+    /// </summary>
+    internal static IQueryable<PushDevice> ReachablePhones(AlNoorDbContext db, DateTimeOffset now) =>
+        db.PushDevices.Where(d => db.RefreshTokens.Any(t => t.FamilyId == d.SessionFamilyId && t.UserId == d.UserId && t.RevokedAt == null && t.ExpiresAt > now));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var (sessionId, tenantId) in _queue.Reader.ReadAllAsync(stoppingToken))
+        await foreach (var job in _queue.Reader.ReadAllAsync(stoppingToken))
         {
             try
             {
-                await CallAsync(sessionId, tenantId, stoppingToken);
+                await CallAsync(job, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                CallFailed(log, ex, sessionId); // Keep running for the next class.
+                CallFailed(log, ex, job.SessionId); // Keep running for the next class.
             }
         }
     }
 
-    private async Task CallAsync(Guid sessionId, Guid tenantId, CancellationToken ct)
+    private async Task CallAsync(Job job, CancellationToken ct)
     {
+        var (sessionId, tenantId, only, reason) = job;
         using var scope = scopes.CreateScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Set(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<AlNoorDbContext>();
@@ -52,17 +68,19 @@ public sealed partial class ClassCallService(
             return; // Already ended.
         }
 
-        // Only phones that are still signed in: signing out, a password reset, deactivation or signing in on another
-        // phone all revoke the sign-in the phone registered with, so it stops ringing without any further step.
-        var now = time.GetUtcNow();
-        var devices = await db.PushDevices
+        var phones = ReachablePhones(db, time.GetUtcNow());
+        if (only is not null)
+        {
+            phones = phones.Where(d => only.Contains(d.UserId));
+        }
+
+        var devices = await phones
             .Where(d => db.ClassStudents.Any(e => e.ClassId == session.ClassId && e.StudentId == d.UserId
                 && e.EnrollmentStatus == EnrollmentStatus.Active && e.Student!.IsActive))
-            .Where(d => db.RefreshTokens.Any(t => t.FamilyId == d.SessionFamilyId && t.UserId == d.UserId && t.RevokedAt == null && t.ExpiresAt > now))
             .Select(d => new { d.Id, d.Token })
             .ToListAsync(ct);
 
-        var call = new ClassCall(sessionId, session.Title);
+        var call = new ClassCall(sessionId, session.Title, reason);
         var results = await Task.WhenAll(devices.Select(async d => (d.Id, d.Token, Result: await push.SendClassCallAsync(d.Token, call, ct))));
 
         foreach (var gone in results.Where(r => r.Result == PushResult.TokenGone))

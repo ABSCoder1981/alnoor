@@ -191,6 +191,35 @@ describe('ClassDetailPage enrollment', () => {
     await userEvent.click(a)
     expect((b as HTMLInputElement).disabled).toBe(true) // Only 1 place left.
   })
+
+  it('makes one student the class helper and stops it again', async () => {
+    let helperStudentId: string | null = null
+    const sent: unknown[] = []
+    const enrolled = [
+      { id: 'a', fullName: 'Ammar Ali', enrollmentStatus: 'Active' as const },
+      { id: 'b', fullName: 'Bilal Khan', enrollmentStatus: 'Active' as const },
+    ]
+    renderWithApi(<ClassDetailPage />, {
+      path: '/classes/c1',
+      route: '/classes/:classId',
+      handlers: {
+        'GET /api/classes/c1': () => json(200, cls({ students: enrolled, helperStudentId })),
+        'GET /api/students': () => json(200, []),
+        'PUT /api/classes/c1/helper': (init) => {
+          const body = JSON.parse(String(init.body))
+          sent.push(body)
+          helperStudentId = body.studentId
+          return json(200, cls({ students: enrolled, helperStudentId }))
+        },
+      },
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Make Ammar Ali class helper' }))
+    expect(await screen.findByText('Class helper')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop Ammar Ali being class helper' }))
+    await vi.waitFor(() => expect(screen.queryByText('Class helper')).toBeNull())
+    expect(sent).toEqual([{ studentId: 'a' }, { studentId: null }])
+  })
 })
 
 describe('validateClass', () => {

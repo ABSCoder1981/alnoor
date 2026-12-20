@@ -7,6 +7,7 @@ import type {
   EnrolledStudent,
   JoinInfo,
   Paged,
+  Reminders,
   SaveClass,
   Session,
   SessionAttendance,
@@ -23,6 +24,8 @@ export const classesApi = {
   setNextLesson: (classId: string, text: string) => request<ClassSummary>(`/api/classes/${id(classId)}/next-lesson`, { method: 'PUT', body: { text } }),
   create: (body: SaveClass) => request<ClassSummary>('/api/classes', { method: 'POST', body }),
   update: (classId: string, body: SaveClass) => request<ClassSummary>(`/api/classes/${id(classId)}`, { method: 'PUT', body }),
+  setHelper: (classId: string, studentId: string | null) =>
+    request<ClassSummary>(`/api/classes/${id(classId)}/helper`, { method: 'PUT', body: { studentId } }),
   enroll: (classId: string, studentIds: string[]) =>
     request<EnrolledStudent[]>(`/api/classes/${id(classId)}/students`, { method: 'POST', body: { studentIds } }),
   unenroll: (classId: string, studentId: string) =>
@@ -64,6 +67,10 @@ export const sessionsApi = {
   comments: (sessionId: string) => request<Comment[]>(`/api/sessions/${id(sessionId)}/comments`),
   postComment: (sessionId: string, text: string) =>
     request<Comment>(`/api/sessions/${id(sessionId)}/comments`, { method: 'POST', body: { text } }),
+  // Reminder calls (FR-NTF-03): ring only. Without a student: everyone who may be rung now.
+  reminders: (sessionId: string) => request<Reminders>(`/api/sessions/${id(sessionId)}/reminders`),
+  ring: (sessionId: string, studentId: string | null) =>
+    request<{ rung: number; reminders: Reminders }>(`/api/sessions/${id(sessionId)}/reminders`, { method: 'POST', body: { studentId } }),
   spotlight: (sessionId: string, userId: string, on: boolean) =>
     request<void>(`/api/sessions/${id(sessionId)}/participants/${id(userId)}/spotlight`, { method: 'POST', body: { on } }),
   lowerHand: (sessionId: string, userId: string) =>

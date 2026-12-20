@@ -242,6 +242,7 @@ function EnrollmentSection({ cls, onChanged }: { cls: ClassSummary; onChanged: (
       await onChanged()
     },
   })
+  const helper = useMutation({ mutationFn: (studentId: string | null) => classesApi.setHelper(cls.id, studentId), onSuccess: onChanged })
   const remove = useMutation({
     mutationFn: (studentId: string) => classesApi.unenroll(cls.id, studentId),
     onSuccess: async () => {
@@ -261,13 +262,34 @@ function EnrollmentSection({ cls, onChanged }: { cls: ClassSummary; onChanged: (
         <ul className="list">
           {enrolled.map((s) => (
             <li key={s.id} className="list-row">
-              <span>{s.fullName}</span>
-              <button type="button" className="secondary" onClick={() => setRemoving({ id: s.id, name: s.fullName })}>
-                Remove
-              </button>
+              <span>
+                {s.fullName} {s.id === cls.helperStudentId && <span className="badge">Class helper</span>}
+              </span>
+              <span className="actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-label={s.id === cls.helperStudentId ? `Stop ${s.fullName} being class helper` : `Make ${s.fullName} class helper`}
+                  disabled={helper.isPending}
+                  onClick={() => helper.mutate(s.id === cls.helperStudentId ? null : s.id)}
+                >
+                  {s.id === cls.helperStudentId ? 'Stop helper' : 'Make helper'}
+                </button>
+                <button type="button" className="secondary" onClick={() => setRemoving({ id: s.id, name: s.fullName })}>
+                  Remove
+                </button>
+              </span>
             </li>
           ))}
         </ul>
+      )}
+      {enrolled.length > 0 && (
+        <p className="muted">The class helper can ring students who are missing from a live class. It only rings: no talking and no messages.</p>
+      )}
+      {helper.error && (
+        <p className="error" role="alert">
+          {errorText(helper.error)}
+        </p>
       )}
 
       <h3>Add students</h3>

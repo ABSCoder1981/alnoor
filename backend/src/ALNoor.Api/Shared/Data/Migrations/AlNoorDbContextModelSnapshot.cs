@@ -162,6 +162,9 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("HelperStudentId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -195,6 +198,8 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HelperStudentId");
 
                     b.HasIndex("TenantId");
 
@@ -503,6 +508,35 @@ namespace ALNoor.Api.Shared.Data.Migrations
                     b.ToTable("SessionParticipantBlocks");
                 });
 
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.SessionReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RungByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RungByUserId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("SessionId", "StudentId");
+
+                    b.ToTable("SessionReminders");
+                });
+
             modelBuilder.Entity("ALNoor.Api.Shared.Data.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -726,6 +760,11 @@ namespace ALNoor.Api.Shared.Data.Migrations
 
             modelBuilder.Entity("ALNoor.Api.Shared.Data.Class", b =>
                 {
+                    b.HasOne("ALNoor.Api.Shared.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("HelperStudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ALNoor.Api.Shared.Data.User", "Teacher")
                         .WithMany()
                         .HasForeignKey("TeacherId")
@@ -844,6 +883,31 @@ namespace ALNoor.Api.Shared.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ALNoor.Api.Shared.Data.SessionReminder", b =>
+                {
+                    b.HasOne("ALNoor.Api.Shared.Data.User", "RungBy")
+                        .WithMany()
+                        .HasForeignKey("RungByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ALNoor.Api.Shared.Data.ClassSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ALNoor.Api.Shared.Data.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RungBy");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("ALNoor.Api.Shared.Data.User", b =>

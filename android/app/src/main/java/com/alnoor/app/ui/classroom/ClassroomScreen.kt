@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -86,6 +87,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alnoor.app.R
+import com.alnoor.app.data.api.MissingStudent
+import com.alnoor.app.data.api.Reminders
 import com.alnoor.app.data.auth.ApiException
 import com.alnoor.app.livekit.ClassroomManager
 import com.alnoor.app.livekit.ClassroomNotice
@@ -112,6 +115,7 @@ import io.livekit.android.compose.ui.ScaleType
 import io.livekit.android.compose.ui.VideoTrackView
 import io.livekit.android.room.participant.ConnectionQuality
 import io.livekit.android.room.track.CameraPosition
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Live classroom (PRD 11.2 screens 9–12). The [ClassroomManager] owns the call; this screen only shows it. */
@@ -271,8 +275,8 @@ private sealed interface Confirm {
     data class Remove(val p: RoomParticipant) : Confirm
 }
 
-/** Which bottom sheet is open: participants, comments, or the "More" options. */
-private enum class Sheet { People, Comments, More }
+/** Which bottom sheet is open: participants, comments, missing students, or the "More" options. */
+private enum class Sheet { People, Comments, Missing, More }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -403,6 +407,7 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
                                 ClassroomNotice.MutedEveryone -> R.string.classroom_muted_everyone
                                 ClassroomNotice.MutedByTeacher -> R.string.classroom_muted_by_teacher
                                 ClassroomNotice.CallEnded -> R.string.classroom_call_ended
+                                ClassroomNotice.ChosenAsHelper -> R.string.classroom_chosen_helper
                             },
                         ),
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive },
@@ -505,10 +510,18 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
         }
     }
 
+    // Closes by itself if the teacher ends the helper's role.
+    if (sheet == Sheet.Missing && state.canRemind) {
+        ModalBottomSheet(onDismissRequest = { sheet = null }) { MissingSheet(manager) }
+    }
+
     if (sheet == Sheet.More) {
         ModalBottomSheet(onDismissRequest = { sheet = null }) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 Text(stringResource(R.string.classroom_more_options), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+                if (state.canRemind) {
+                    OptionRow(R.drawable.ic_bell, stringResource(R.string.ring_missing), onClick = { sheet = Sheet.Missing })
+                }
                 // Front/back camera (teacher and student), only while the camera is on and the phone has both.
                 if (state.cameraOn && state.canSwitchCamera) {
                     OptionRow(
@@ -782,6 +795,95 @@ private fun OptionRow(@androidx.annotation.DrawableRes icon: Int, label: String,
         Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing()
     }
+}
+
+/**
+ * Students who are not in the class, for the teacher and the class helper (PRD FR-NTF-03). Ring makes their phone ring
+ * with Join and Cancel; nobody can talk or write through it. The server decides who may be rung and how often.
+ */
+@Composable
+private fun MissingSheet(manager: ClassroomManager) {
+    val scope = rememberCoroutineScope()
+    var reminders by remember { mutableStateOf<Reminders?>(null) }
+    var error by remember { mutableStateOf<ApiException?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var rung by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (!busy) {
+                try {
+                    manager.reminders()?.let { if (!busy) reminders = it }
+                    error = null
+                } catch (e: ApiException) {
+                    error = e
+                }
+            }
+            delay(10_000)
+        }
+    }
+
+    fun ring(studentId: String?) {
+        if (busy) return
+        busy = true
+        error = null
+        rung = null
+        scope.launch {
+            try {
+                manager.ring(studentId)?.let { reminders = it.reminders; rung = it.rung }
+            } catch (e: ApiException) {
+                error = e
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val missing = reminders?.missing
+        Text(stringResource(R.string.ring_missing), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ring_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        error?.let { ErrorMessage(it) }
+        rung?.let { n -> Text(pluralStringResource(R.plurals.ring_done, n, n), color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        when {
+            missing == null -> if (error == null) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            missing.isEmpty() -> Text(stringResource(R.string.ring_everyone_here), modifier = Modifier.padding(vertical = 16.dp))
+            else -> {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    items(missing, key = { it.id }) { s ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Avatar(s.name)
+                            Column(Modifier.weight(1f)) {
+                                Text(s.name, fontWeight = FontWeight.SemiBold)
+                                ringNote(s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
+                            TonalButton(stringResource(R.string.ring), onClick = { ring(s.id) }, icon = R.drawable.ic_bell, enabled = s.canRing && !busy)
+                        }
+                    }
+                }
+                if (missing.size > 1) {
+                    PrimaryButton(stringResource(R.string.ring_all), onClick = { ring(null) }, enabled = !busy && missing.any { it.canRing }, icon = R.drawable.ic_bell, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        // Only the teacher gets the history from the server.
+        reminders?.history?.takeIf { it.isNotEmpty() }?.let { history ->
+            Text(stringResource(R.string.ring_history), style = MaterialTheme.typography.titleSmall)
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 140.dp)) {
+                items(history) { h ->
+                    Text(stringResource(R.string.ring_history_row, Formats.time(h.rungAt), h.rungBy, h.studentName), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ringNote(s: MissingStudent): String? = when (s.state) {
+    "NoPhone" -> stringResource(R.string.ring_no_phone)
+    "LimitReached" -> stringResource(R.string.ring_limit)
+    "Wait" -> stringResource(R.string.ring_wait, ClassroomUiRules.waitMinutes(s.waitSeconds))
+    else -> if (s.timesRung > 0) stringResource(R.string.ring_times, s.timesRung) else null
 }
 
 /**

@@ -130,6 +130,9 @@ public sealed class Class
     /// <summary>Homework note shown on the class card, e.g. "Next lesson: …" (owner request 2026-12-14).</summary>
     public string? NextLesson { get; set; }
 
+    /// <summary>The student who may ring missing classmates in a live class (PRD FR-NTF-03); at most one.</summary>
+    public Guid? HelperStudentId { get; set; }
+
     /// <summary>IANA time zone id, e.g. Asia/Kolkata (PRD M5).</summary>
     public required string TimeZoneId { get; set; }
 
@@ -220,6 +223,18 @@ public sealed class ClassSession
     /// <summary>Last time the session monitor saw the teacher in the room; used for automatic end (FR-SES-04).</summary>
     public DateTimeOffset? TeacherLastSeenAt { get; set; }
     public uint Version { get; set; }
+}
+
+/// <summary>One reminder call to a student's phone in a live class (PRD FR-NTF-03): limits how often, and shows the teacher who rang.</summary>
+public sealed class SessionReminder
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid SessionId { get; set; }
+    public Guid StudentId { get; set; }
+    public User? Student { get; set; }
+    public Guid RungByUserId { get; set; }
+    public User? RungBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>A participant removed by the teacher cannot rejoin that session (PRD M9 / Q7).</summary>

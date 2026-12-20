@@ -135,6 +135,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(ClassroomInteractionEndpoints.CommentRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("Sessions:CommentsPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Reminder calls: how often a student may be rung is checked in the database; this only stops floods of requests.
+    options.AddPolicy(ReminderEndpoints.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 40, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // App update check and download: anonymous, so limited per client address. A whole class behind one Wi-Fi fits.
     options.AddPolicy(AppReleaseEndpoints.LatestRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -218,6 +222,7 @@ app.MapStudentEndpoints();
 app.MapClassEndpoints();
 app.MapSessionEndpoints();
 app.MapClassroomInteractionEndpoints();
+app.MapReminderEndpoints();
 app.MapLessonEndpoints();
 app.MapPushEndpoints();
 app.MapAttendanceEndpoints();

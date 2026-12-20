@@ -19,6 +19,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ConfirmPopover } from '../components/ConfirmPopover'
 import { handRaisedAt, spotlightedId } from './comments'
 import { CommentsPanel } from './CommentsPanel'
+import { RemindersPanel } from './RemindersPanel'
 import { weakConnectionActions } from './recovery'
 import { CameraSwitch, type SwitchableCamera } from './CameraSwitch'
 import { useScreenWakeLock } from './useScreenWakeLock'
@@ -237,6 +238,7 @@ export function TeacherRoom({ session, onMicChange }: { session: Session; onMicC
             onRemove={(userId, name) => setConfirm({ kind: 'remove', userId, name })}
             sessionId={session.id}
           />
+          <RemindersPanel sessionId={session.id} />
           <CommentsPanel sessionId={session.id} />
         </aside>
       </div>

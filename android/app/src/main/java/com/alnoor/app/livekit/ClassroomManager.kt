@@ -9,6 +9,9 @@ import com.alnoor.app.data.api.ClassComment
 import com.alnoor.app.data.api.HandRequest
 import com.alnoor.app.data.api.PostCommentRequest
 import com.alnoor.app.data.api.JoinInfo
+import com.alnoor.app.data.api.Reminders
+import com.alnoor.app.data.api.RingRequest
+import com.alnoor.app.data.api.RingResponse
 import com.alnoor.app.data.auth.ApiException
 import io.livekit.android.LiveKit
 import io.livekit.android.events.RoomEvent
@@ -64,7 +67,7 @@ enum class ClassroomStatus { Idle, Joining, Connected, Reconnecting, Rejoining, 
 enum class EndReason { ClassEnded, Removed, Left, Duplicate, Failed }
 
 /** One-off messages for the user (FR-LIVE-05/05a, PRD 20.4). */
-enum class ClassroomNotice { MutedByTeacher, MutedEveryone, CallEnded }
+enum class ClassroomNotice { MutedByTeacher, MutedEveryone, CallEnded, ChosenAsHelper }
 
 /** Weak-connection messages (PRD 18.3). */
 enum class WeakNotice { AudioOnly, SuggestCameraOff, CameraOff }
@@ -74,6 +77,8 @@ data class ClassroomState(
     val sessionId: String? = null,
     val classTitle: String = "",
     val isTeacher: Boolean = false,
+    /** May ring missing students: the teacher, or the class helper (PRD FR-NTF-03). The server checks every ring. */
+    val canRemind: Boolean = false,
     val participants: List<RoomParticipant> = emptyList(),
     val micOn: Boolean = false,
     val cameraOn: Boolean = false,
@@ -159,7 +164,7 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
         room = newRoom
         // After a rejoin the camera is off (rule 4), but turning it on again uses the camera the user chose.
         newRoom.videoTrackCaptureDefaults = newRoom.videoTrackCaptureDefaults.copy(position = _state.value.cameraPosition)
-        _state.update { it.copy(isTeacher = info.role == "Teacher") }
+        _state.update { it.copy(isTeacher = info.role == "Teacher", canRemind = info.canRemind) }
         eventsJob = scope.launch { newRoom.events.collect { onEvent(newRoom, it) } }
         return try {
             newRoom.connect(info.livekitUrl, info.token)
@@ -291,6 +296,12 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
         _state.value.sessionId?.let { id -> api.call { spotlight(id, userId, SpotlightRequest(on)) } }
     }
 
+    /** Students who are not in the class now. */
+    suspend fun reminders(): Reminders? = _state.value.sessionId?.let { id -> api.call { reminders(id) } }
+
+    /** Rings one missing student's phone, or everyone who may be rung now. Ring only: nobody can talk through it. */
+    suspend fun ring(studentId: String?): RingResponse? = _state.value.sessionId?.let { id -> api.call { ring(id, RingRequest(studentId)) } }
+
     /** Sends a comment through the API (checked there: length, rate, still in the class). */
     suspend fun postComment(text: String) {
         val id = _state.value.sessionId ?: return
@@ -310,6 +321,29 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
         scope.launch {
             val list = runCatching { api.call { comments(id) } }.getOrNull() ?: return@launch // Shown again on the next reconnect.
             receiveComments(list, countUnread = false)
+        }
+    }
+
+    /** Notices sent while the connection was down are lost, so ask whether we became, or stopped being, the class helper. */
+    private fun checkHelperRole() {
+        if (_state.value.isTeacher) return
+        scope.launch {
+            val now = try {
+                reminders()
+                true
+            } catch (e: ApiException) {
+                if (e.code != "NOT_CLASS_HELPER") return@launch // Unknown: keep what we have.
+                false
+            }
+            setHelper(now)
+        }
+    }
+
+    private fun setHelper(on: Boolean) = _state.update {
+        when {
+            on == it.canRemind -> it
+            on -> it.copy(canRemind = true, notice = ClassroomNotice.ChosenAsHelper)
+            else -> it.copy(canRemind = false, notice = it.notice.takeIf { n -> n != ClassroomNotice.ChosenAsHelper })
         }
     }
 
@@ -365,6 +399,7 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
             is RoomEvent.Reconnected -> {
                 _state.update { it.copy(status = ClassroomStatus.Connected) }
                 loadComments()
+                checkHelperRole()
             }
             is RoomEvent.TrackPublished -> applyAudioOnly(r)
             is RoomEvent.TrackMuted -> if (event.participant == r.localParticipant && event.publication.source == Track.Source.MICROPHONE) {
@@ -387,6 +422,8 @@ class ClassroomManager(private val app: Application, private val api: AlNoorApi)
                     when (type) {
                         "muted" -> _state.update { it.copy(notice = ClassroomNotice.MutedByTeacher) }
                         "muted_all" -> _state.update { it.copy(notice = ClassroomNotice.MutedEveryone) }
+                        "helper_on" -> setHelper(true)
+                        "helper_off" -> setHelper(false)
                     }
                     if (type == "muted" || type == "muted_all") mutedByTeacher = true
                 }

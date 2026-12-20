@@ -4,6 +4,7 @@ import com.alnoor.app.data.api.NextLessonRequest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alnoor.app.data.api.AlNoorApi
+import com.alnoor.app.data.api.ClassHelperRequest
 import com.alnoor.app.data.api.ClassSummary
 import com.alnoor.app.data.api.EnrollRequest
 import com.alnoor.app.data.api.SaveClassRequest
@@ -64,6 +65,9 @@ class ClassDetailViewModel(private val api: AlNoorApi, private val classId: Stri
     }
 
     fun setNextLesson(text: String) = act { api.call { setNextLesson(classId, NextLessonRequest(text)) } }
+
+    /** Null: nobody. */
+    fun setHelper(studentId: String?) = act { api.call { setHelper(classId, ClassHelperRequest(studentId)) } }
 
     fun enroll(ids: List<String>) = act { api.call { enroll(classId, EnrollRequest(ids)) } }
 

@@ -34,4 +34,12 @@ class ClassroomUiRulesTest {
         assertNull(target(listOf(Tile("teacher", video = false)), "teacher")) // Camera turned off (or audio only).
         assertNull(target(listOf(Tile("me", video = true)), "teacher")) // Left the class.
     }
+
+    @Test
+    fun showsWaitingTimeInWholeMinutes() {
+        assertEquals(1, ClassroomUiRules.waitMinutes(0))
+        assertEquals(1, ClassroomUiRules.waitMinutes(60))
+        assertEquals(2, ClassroomUiRules.waitMinutes(61))
+        assertEquals(3, ClassroomUiRules.waitMinutes(180))
+    }
 }

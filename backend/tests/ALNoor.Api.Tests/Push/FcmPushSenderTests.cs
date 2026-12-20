@@ -62,7 +62,7 @@ public sealed class FcmPushSenderTests : IDisposable
         Assert.Equal("60s", message.GetProperty("android").GetProperty("ttl").GetString());
         Assert.False(message.TryGetProperty("notification", out _));
         var data = message.GetProperty("data").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString());
-        Assert.Equal(new Dictionary<string, string?> { ["type"] = "class_call", ["sessionId"] = call.SessionId.ToString(), ["classTitle"] = "Hifz Group" }, data);
+        Assert.Equal(new Dictionary<string, string?> { ["type"] = "class_call", ["sessionId"] = call.SessionId.ToString(), ["classTitle"] = "Hifz Group", ["reason"] = "started" }, data);
     }
 
     [Theory]

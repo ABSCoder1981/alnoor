@@ -19,4 +19,7 @@ object ClassroomUiRules {
 
     fun <T> fullscreenTarget(items: List<T>, userId: String?, idOf: (T) -> String, hasVideo: (T) -> Boolean): T? =
         userId?.let { id -> items.firstOrNull { idOf(it) == id && hasVideo(it) } }
+
+    /** Seconds until a student may be rung again, shown as whole minutes: never "0 min". */
+    fun waitMinutes(seconds: Int): Int = ((seconds + 59) / 60).coerceAtLeast(1)
 }

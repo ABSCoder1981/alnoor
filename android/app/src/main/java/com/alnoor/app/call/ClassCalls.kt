@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.alnoor.app.ALNoorApplication
@@ -25,23 +26,38 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** "Your class has started": which class to join. */
-data class ClassCall(val sessionId: String, val classTitle: String) {
-    fun putInto(intent: Intent): Intent = intent.putExtra(KEY_SESSION, sessionId).putExtra(KEY_TITLE, classTitle)
+/** Why the phone rings: the class started, or a reminder from the teacher or the class helper (PRD FR-NTF-03). */
+enum class CallReason(val wire: String, @param:StringRes val title: Int) {
+    Started("started", R.string.call_title),
+    Teacher("teacher", R.string.call_title_teacher),
+    Helper("helper", R.string.call_title_helper),
+    ;
+
+    companion object {
+        fun of(value: String?): CallReason = entries.firstOrNull { it.wire == value } ?: Started
+    }
+}
+
+/** Which class to join, and why the phone rings. */
+data class ClassCall(val sessionId: String, val classTitle: String, val reason: CallReason = CallReason.Started) {
+    fun putInto(intent: Intent): Intent =
+        intent.putExtra(KEY_SESSION, sessionId).putExtra(KEY_TITLE, classTitle).putExtra(KEY_REASON, reason.wire)
 
     companion object {
         private const val KEY_SESSION = "sessionId"
         private const val KEY_TITLE = "classTitle"
+        private const val KEY_REASON = "reason"
 
         /** From a push message; null for anything that is not a well-formed class call. */
         fun fromMessage(data: Map<String, String>): ClassCall? =
-            if (data["type"] == "class_call") create(data[KEY_SESSION], data[KEY_TITLE]) else null
+            if (data["type"] == "class_call") create(data[KEY_SESSION], data[KEY_TITLE], data[KEY_REASON]) else null
 
-        fun fromIntent(intent: Intent): ClassCall? = create(intent.getStringExtra(KEY_SESSION), intent.getStringExtra(KEY_TITLE))
+        fun fromIntent(intent: Intent): ClassCall? =
+            create(intent.getStringExtra(KEY_SESSION), intent.getStringExtra(KEY_TITLE), intent.getStringExtra(KEY_REASON))
 
-        private fun create(sessionId: String?, title: String?): ClassCall? {
+        private fun create(sessionId: String?, title: String?, reason: String?): ClassCall? {
             val id = sessionId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return null
-            return ClassCall(id.toString(), title.orEmpty().take(100))
+            return ClassCall(id.toString(), title.orEmpty().take(100), CallReason.of(reason))
         }
     }
 }
@@ -119,7 +135,7 @@ class ClassCalls(private val context: Context, private val scope: CoroutineScope
         val show = screen(IncomingCallActivity.ACTION_SHOW, 1)
         return NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_class)
-            .setContentTitle(context.getString(R.string.call_title))
+            .setContentTitle(context.getString(call.reason.title))
             .setContentText(call.classTitle)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)

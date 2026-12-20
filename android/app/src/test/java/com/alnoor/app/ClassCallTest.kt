@@ -1,5 +1,6 @@
 package com.alnoor.app
 
+import com.alnoor.app.call.CallReason
 import com.alnoor.app.call.ClassCall
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -11,6 +12,16 @@ class ClassCallTest {
     @Test
     fun readsAClassCall() {
         assertEquals(ClassCall(id, "Hifz Group"), ClassCall.fromMessage(mapOf("type" to "class_call", "sessionId" to id, "classTitle" to "Hifz Group")))
+    }
+
+    @Test
+    fun readsWhyItRings() {
+        fun reason(value: String?) = ClassCall.fromMessage(buildMap { put("type", "class_call"); put("sessionId", id); value?.let { put("reason", it) } })!!.reason
+        assertEquals(CallReason.Teacher, reason("teacher"))
+        assertEquals(CallReason.Helper, reason("helper"))
+        assertEquals(CallReason.Started, reason("started"))
+        assertEquals(CallReason.Started, reason(null)) // An older server.
+        assertEquals(CallReason.Started, reason("something new"))
     }
 
     @Test

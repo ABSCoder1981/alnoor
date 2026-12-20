@@ -29,6 +29,8 @@ data class ClassSummary(
     val liveSessionId: String? = null,
     val teacher: TeacherRef,
     val students: List<EnrolledStudent>? = null,
+    /** The student who may ring missing classmates (teacher only). */
+    val helperStudentId: String? = null,
 )
 
 @Serializable
@@ -91,6 +93,8 @@ data class JoinInfo(
     val role: String,
     val roomName: String,
     val identity: String,
+    /** The teacher, or the student the teacher chose as class helper. */
+    val canRemind: Boolean = false,
 )
 
 @Serializable
@@ -173,6 +177,28 @@ data class SaveLessonNoteRequest(val surah: Int, val ayahFrom: Int?, val ayahTo:
 
 @Serializable
 data class NextLessonRequest(val text: String)
+
+@Serializable
+data class ClassHelperRequest(val studentId: String?)
+
+/** A student who is not in the live class; [state] is Ready, Wait, LimitReached or NoPhone (PRD FR-NTF-03). */
+@Serializable
+data class MissingStudent(val id: String, val name: String, val state: String, val timesRung: Int = 0, val waitSeconds: Int = 0) {
+    val canRing: Boolean get() = state == "Ready"
+}
+
+@Serializable
+data class ReminderEvent(val studentName: String, val rungBy: String, val rungAt: String)
+
+@Serializable
+data class Reminders(val missing: List<MissingStudent>, val history: List<ReminderEvent>? = null)
+
+/** One student, or everyone who may be rung now when null. */
+@Serializable
+data class RingRequest(val studentId: String?)
+
+@Serializable
+data class RingResponse(val rung: Int, val reminders: Reminders)
 
 @Serializable
 data class SpotlightRequest(val on: Boolean)

@@ -298,4 +298,27 @@
     <string name="call_channel">Class calls</string>
     <string name="call_title">Your class has started</string>
     <string name="call_join">Join</string>
+    <!-- Reminder calls: the teacher or the class helper rings missing students (owner request 2026-12-20). Ring only. -->
+    <string name="call_title_teacher">Your teacher is calling you</string>
+    <string name="call_title_helper">Reminder: class is live</string>
+    <string name="class_helper">Class helper</string>
+    <string name="class_helper_make">Make helper</string>
+    <string name="class_helper_stop">Stop helper</string>
+    <string name="class_helper_explain">The class helper can ring students who are missing from a live class. It only rings: no talking and no messages.</string>
+    <string name="classroom_chosen_helper">The teacher made you the class helper. To ring missing students, tap More, then Ring missing students.</string>
+    <string name="ring_missing">Ring missing students</string>
+    <string name="ring_explain">Their phone rings with Join and Cancel. Nobody can talk through it.</string>
+    <string name="ring">Ring</string>
+    <string name="ring_all">Ring all</string>
+    <string name="ring_everyone_here">Everyone is in the class.</string>
+    <string name="ring_no_phone">Phone cannot be rung. They must open the app and sign in.</string>
+    <string name="ring_limit">Rung 3 times. No more in this class.</string>
+    <string name="ring_wait">Can ring again in %1$d min</string>
+    <string name="ring_times">Rung %1$d of 3 times</string>
+    <string name="ring_history">Who rang</string>
+    <string name="ring_history_row">%1$s · %2$s rang %3$s</string>
+    <plurals name="ring_done">
+        <item quantity="one">%d phone is being rung.</item>
+        <item quantity="other">%d phones are being rung.</item>
+    </plurals>
 </resources>
