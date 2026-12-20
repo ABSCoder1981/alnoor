@@ -156,11 +156,11 @@ public sealed class ClassCallTests(DatabaseApiFixture fx) : IClassFixture<Databa
     }
 
     [Fact]
-    public async Task Only_signed_in_students_can_register_a_phone_with_a_sensible_token()
+    public async Task Only_signed_in_people_can_register_a_phone_with_a_sensible_token()
     {
         using var teacher = await fx.ClientForAsync(await fx.CreateTeacherAsync());
         using var asTeacher = await teacher.PutAsJsonAsync("/api/push/device", new { token = NewToken() }, Ct);
-        Assert.Equal(HttpStatusCode.Forbidden, asTeacher.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, asTeacher.StatusCode); // For "please start the class" (FR-NTF-04).
 
         using var anonymous = fx.Client();
         using var asNobody = await anonymous.PutAsJsonAsync("/api/push/device", new { token = NewToken() }, Ct);

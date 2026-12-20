@@ -25,8 +25,8 @@ public sealed record TeacherRef(Guid Id, string FullName);
 
 public sealed record EnrolledStudentDto(Guid Id, string FullName, EnrollmentStatus EnrollmentStatus);
 
-/// <summary>The enrolled student who may ring missing classmates; null for nobody.</summary>
-public sealed record ClassHelperRequest(Guid? StudentId);
+/// <summary>The enrolled student who may ring the teacher to start the class; null for nobody.</summary>
+public sealed record ClassCallerRequest(Guid? StudentId);
 
 public sealed record ClassDto(
     Guid Id,
@@ -42,4 +42,5 @@ public sealed record ClassDto(
     Guid? LiveSessionId,
     TeacherRef Teacher,
     IReadOnlyList<EnrolledStudentDto>? Students,
-    Guid? HelperStudentId);
+    Guid? CallerStudentId,
+    TeacherCallDto? TeacherCall);

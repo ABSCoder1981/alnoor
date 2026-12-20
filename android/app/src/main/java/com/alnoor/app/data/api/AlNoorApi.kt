@@ -45,8 +45,11 @@ interface AlNoorService {
     @POST("api/sessions/{id}/participants/{userId}/spotlight")
     suspend fun spotlight(@Path("id") id: String, @Path("userId") userId: String, @Body body: SpotlightRequest): Response<Unit>
 
-    @PUT("api/classes/{id}/helper")
-    suspend fun setHelper(@Path("id") id: String, @Body body: ClassHelperRequest): Response<ClassSummary>
+    @PUT("api/classes/{id}/caller")
+    suspend fun setCaller(@Path("id") id: String, @Body body: ClassCallerRequest): Response<ClassSummary>
+
+    @POST("api/classes/{id}/call-teacher")
+    suspend fun callTeacher(@Path("id") id: String, @Body body: EmptyBody = EmptyBody()): Response<TeacherCall>
 
     @GET("api/sessions/{id}/reminders")
     suspend fun reminders(@Path("id") id: String): Response<Reminders>

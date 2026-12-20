@@ -15,13 +15,13 @@ public enum CallReason
 
     /// <summary>Reminder from the teacher.</summary>
     Teacher,
-
-    /// <summary>Reminder from the class helper.</summary>
-    Helper,
 }
 
 /// <summary>What a phone needs to ring. No names or phone numbers: it passes through Google's servers (PRD 21.2).</summary>
 public sealed record ClassCall(Guid SessionId, string ClassTitle, CallReason Reason = CallReason.ClassStarted);
+
+/// <summary>Rings the teacher: a student asks to start this class (PRD FR-NTF-04). No student name, as above.</summary>
+public sealed record StartClassCall(Guid ClassId, string ClassTitle);
 
 public enum PushResult
 {
@@ -37,6 +37,8 @@ public interface IPushSender
     bool IsEnabled { get; }
 
     Task<PushResult> SendClassCallAsync(string deviceToken, ClassCall call, CancellationToken ct);
+
+    Task<PushResult> SendStartClassCallAsync(string deviceToken, StartClassCall call, CancellationToken ct);
 }
 
 /// <summary>Firebase Cloud Messaging HTTP v1, authorized with a short-lived OAuth token from the service account.</summary>
@@ -53,9 +55,31 @@ public sealed partial class FcmPushSender(
 
     public bool IsEnabled => _account is not null;
 
-    public async Task<PushResult> SendClassCallAsync(string deviceToken, ClassCall call, CancellationToken ct)
+    public Task<PushResult> SendClassCallAsync(string deviceToken, ClassCall call, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(call);
+        return SendAsync(deviceToken, call.SessionId, new()
+        {
+            ["type"] = "class_call",
+            ["sessionId"] = call.SessionId.ToString(),
+            ["classTitle"] = call.ClassTitle,
+            ["reason"] = call.Reason == CallReason.Teacher ? "teacher" : "started",
+        }, ct);
+    }
+
+    public Task<PushResult> SendStartClassCallAsync(string deviceToken, StartClassCall call, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return SendAsync(deviceToken, call.ClassId, new()
+        {
+            ["type"] = "start_class_call",
+            ["classId"] = call.ClassId.ToString(),
+            ["classTitle"] = call.ClassTitle,
+        }, ct);
+    }
+
+    private async Task<PushResult> SendAsync(string deviceToken, Guid id, Dictionary<string, string> data, CancellationToken ct)
+    {
         if (_account is null)
         {
             return PushResult.Failed;
@@ -73,13 +97,7 @@ public sealed partial class FcmPushSender(
                     token = deviceToken,
                     // Data only, so the app itself shows the call. High priority wakes a sleeping phone; a phone that
                     // was offline for longer than the ttl must not ring late.
-                    data = new Dictionary<string, string>
-                    {
-                        ["type"] = "class_call",
-                        ["sessionId"] = call.SessionId.ToString(),
-                        ["classTitle"] = call.ClassTitle,
-                        ["reason"] = call.Reason switch { CallReason.Teacher => "teacher", CallReason.Helper => "helper", _ => "started" },
-                    },
+                    data,
                     android = new { priority = "HIGH", ttl = "60s" },
                 },
             });
@@ -100,12 +118,12 @@ public sealed partial class FcmPushSender(
                 _accessToken = null;
             }
 
-            SendRejected(log, (int)response.StatusCode, call.SessionId);
+            SendRejected(log, (int)response.StatusCode, id);
             return PushResult.Failed;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            SendFailed(log, ex, call.SessionId);
+            SendFailed(log, ex, id);
             return PushResult.Failed;
         }
     }
@@ -163,9 +181,9 @@ public sealed partial class FcmPushSender(
     public void Dispose() => _tokenLock.Dispose();
 
     // Never the device token or the response body.
-    [LoggerMessage(EventId = 7001, Level = LogLevel.Warning, Message = "Firebase answered {Status} to a class call for session {SessionId}")]
-    private static partial void SendRejected(ILogger logger, int status, Guid sessionId);
+    [LoggerMessage(EventId = 7001, Level = LogLevel.Warning, Message = "Firebase answered {Status} to a call for session or class {Id}")]
+    private static partial void SendRejected(ILogger logger, int status, Guid id);
 
-    [LoggerMessage(EventId = 7002, Level = LogLevel.Warning, Message = "Firebase could not be reached for a class call for session {SessionId}")]
-    private static partial void SendFailed(ILogger logger, Exception exception, Guid sessionId);
+    [LoggerMessage(EventId = 7002, Level = LogLevel.Warning, Message = "Firebase could not be reached for a call for session or class {Id}")]
+    private static partial void SendFailed(ILogger logger, Exception exception, Guid id);
 }

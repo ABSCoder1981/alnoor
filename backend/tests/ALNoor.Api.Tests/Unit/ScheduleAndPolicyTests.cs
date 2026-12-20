@@ -70,6 +70,32 @@ public sealed class ScheduleCalculatorTests
         Assert.Equal(new DateTimeOffset(2027, 3, 28, 1, 30, 0, TimeSpan.Zero), Assert.Single(next)); // 02:30 BST
     }
 
+    [Theory]
+    [InlineData("17:49", false)]
+    [InlineData("17:50", true)] // 10 minutes before a class from 18:00 to 19:00 (FR-NTF-04).
+    [InlineData("18:30", true)]
+    [InlineData("19:04", true)]
+    [InlineData("19:05", false)] // 5 minutes after it.
+    public void The_current_class_time_includes_the_minutes_around_it(string local, bool inside)
+    {
+        var kolkata = ScheduleCalculator.FindIanaZone("Asia/Kolkata")!;
+        var now = DateTimeOffset.Parse($"2026-11-25T{local}:00+05:30", System.Globalization.CultureInfo.InvariantCulture); // Wednesday.
+        DateTimeOffset? Start(params ScheduleSlot[] slots) => ScheduleCalculator.CurrentStart(slots, kolkata, now, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(5));
+
+        Assert.Equal(inside ? new DateTimeOffset(2026, 11, 25, 12, 30, 0, TimeSpan.Zero) : null, Start(Slot(3, "18:00", 60)));
+        Assert.Null(Start(Slot(4, "18:00", 60))); // Another day.
+        Assert.Null(Start());
+    }
+
+    [Theory]
+    [InlineData("2026-11-25T23:56:00Z", 4, "00:05")] // Thursday's class, still Wednesday.
+    [InlineData("2026-11-26T00:20:00Z", 3, "23:30")] // Wednesday's class, already Thursday.
+    public void The_current_class_time_works_around_midnight(string utc, int day, string start)
+    {
+        var now = DateTimeOffset.Parse(utc, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.NotNull(ScheduleCalculator.CurrentStart([Slot(day, start, 60)], ScheduleCalculator.FindIanaZone("Etc/UTC")!, now, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(5)));
+    }
+
     [Fact]
     public void Empty_schedule_has_no_occurrences()
     {

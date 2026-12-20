@@ -242,7 +242,7 @@ function EnrollmentSection({ cls, onChanged }: { cls: ClassSummary; onChanged: (
       await onChanged()
     },
   })
-  const helper = useMutation({ mutationFn: (studentId: string | null) => classesApi.setHelper(cls.id, studentId), onSuccess: onChanged })
+  const caller = useMutation({ mutationFn: (studentId: string | null) => classesApi.setCaller(cls.id, studentId), onSuccess: onChanged })
   const remove = useMutation({
     mutationFn: (studentId: string) => classesApi.unenroll(cls.id, studentId),
     onSuccess: async () => {
@@ -263,17 +263,17 @@ function EnrollmentSection({ cls, onChanged }: { cls: ClassSummary; onChanged: (
           {enrolled.map((s) => (
             <li key={s.id} className="list-row">
               <span>
-                {s.fullName} {s.id === cls.helperStudentId && <span className="badge">Class helper</span>}
+                {s.fullName} {s.id === cls.callerStudentId && <span className="badge">Can call you</span>}
               </span>
               <span className="actions">
                 <button
                   type="button"
                   className="secondary"
-                  aria-label={s.id === cls.helperStudentId ? `Stop ${s.fullName} being class helper` : `Make ${s.fullName} class helper`}
-                  disabled={helper.isPending}
-                  onClick={() => helper.mutate(s.id === cls.helperStudentId ? null : s.id)}
+                  aria-label={s.id === cls.callerStudentId ? `Stop calls from ${s.fullName}` : `Allow ${s.fullName} to call you`}
+                  disabled={caller.isPending}
+                  onClick={() => caller.mutate(s.id === cls.callerStudentId ? null : s.id)}
                 >
-                  {s.id === cls.helperStudentId ? 'Stop helper' : 'Make helper'}
+                  {s.id === cls.callerStudentId ? 'Stop calls' : 'Allow to call me'}
                 </button>
                 <button type="button" className="secondary" onClick={() => setRemoving({ id: s.id, name: s.fullName })}>
                   Remove
@@ -284,11 +284,15 @@ function EnrollmentSection({ cls, onChanged }: { cls: ClassSummary; onChanged: (
         </ul>
       )}
       {enrolled.length > 0 && (
-        <p className="muted">The class helper can ring students who are missing from a live class. It only rings: no talking and no messages.</p>
+        <p className="muted">
+          One student can ring your Android phone to remind you to start the class, from 10 minutes before the class time until 5 minutes after it. It only
+          rings: no talking. Sign in to the ALNoor app on your phone to be called.
+          {cls.callerStudentId && cls.schedule.length === 0 && <strong> Add a weekly time first: without one, nobody can call.</strong>}
+        </p>
       )}
-      {helper.error && (
+      {caller.error && (
         <p className="error" role="alert">
-          {errorText(helper.error)}
+          {errorText(caller.error)}
         </p>
       )}
 

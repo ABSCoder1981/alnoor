@@ -18,10 +18,20 @@ class ClassCallTest {
     fun readsWhyItRings() {
         fun reason(value: String?) = ClassCall.fromMessage(buildMap { put("type", "class_call"); put("sessionId", id); value?.let { put("reason", it) } })!!.reason
         assertEquals(CallReason.Teacher, reason("teacher"))
-        assertEquals(CallReason.Helper, reason("helper"))
         assertEquals(CallReason.Started, reason("started"))
         assertEquals(CallReason.Started, reason(null)) // An older server.
         assertEquals(CallReason.Started, reason("something new"))
+    }
+
+    @Test
+    fun readsARequestToStartAClass() {
+        assertEquals(
+            ClassCall(id, "Hifz Group", CallReason.StartClass),
+            ClassCall.fromMessage(mapOf("type" to "start_class_call", "classId" to id, "classTitle" to "Hifz Group")),
+        )
+        assertNull(ClassCall.fromMessage(mapOf("type" to "start_class_call", "sessionId" to id))) // Not a class.
+        assertNull(ClassCall.fromMessage(mapOf("type" to "start_class_call", "classId" to "../x")))
+        assertNull(ClassCall.fromMessage(mapOf("type" to "class_call", "sessionId" to id, "reason" to "start_class"))) // A session is never started as a class.
     }
 
     @Test

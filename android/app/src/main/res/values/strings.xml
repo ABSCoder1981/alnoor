@@ -298,14 +298,23 @@
     <string name="call_channel">Class calls</string>
     <string name="call_title">Your class has started</string>
     <string name="call_join">Join</string>
-    <!-- Reminder calls: the teacher or the class helper rings missing students (owner request 2026-12-20). Ring only. -->
+    <!-- Reminder calls: the teacher rings missing students (owner request 2026-12-20). Ring only. -->
     <string name="call_title_teacher">Your teacher is calling you</string>
-    <string name="call_title_helper">Reminder: class is live</string>
-    <string name="class_helper">Class helper</string>
-    <string name="class_helper_make">Make helper</string>
-    <string name="class_helper_stop">Stop helper</string>
-    <string name="class_helper_explain">The class helper can ring students who are missing from a live class. It only rings: no talking and no messages.</string>
-    <string name="classroom_chosen_helper">The teacher made you the class helper. To ring missing students, tap More, then Ring missing students.</string>
+    <!-- One student rings the teacher to start the class (owner request 2026-12-20). Ring only. -->
+    <string name="call_title_start">Please start the class</string>
+    <string name="call_teacher">Remind teacher</string>
+    <string name="call_teacher_explain">Rings your teacher\'s phone to start the class. No talking.</string>
+    <string name="call_teacher_not_now">You can remind your teacher from 10 minutes before the class.</string>
+    <string name="call_teacher_held">The teacher has already ended this class.</string>
+    <string name="call_teacher_no_phone">Your teacher\'s phone cannot be rung right now.</string>
+    <string name="call_teacher_limit">You reminded your teacher 3 times. No more for this class.</string>
+    <string name="call_teacher_busy">Your teacher is teaching another class right now.</string>
+    <string name="call_teacher_wait">Your teacher was reminded. You can ring again in %1$d min.</string>
+    <string name="class_caller">Can call you</string>
+    <string name="class_caller_allow">Allow to call me</string>
+    <string name="class_caller_stop">Stop calls</string>
+    <string name="class_caller_explain">One student can ring your phone to remind you to start the class, from 10 minutes before the class time until 5 minutes after it. It only rings: no talking.</string>
+    <string name="class_caller_no_schedule">Add a weekly time first: without one, nobody can call.</string>
     <string name="ring_missing">Ring missing students</string>
     <string name="ring_explain">Their phone rings with Join and Cancel. Nobody can talk through it.</string>
     <string name="ring">Ring</string>

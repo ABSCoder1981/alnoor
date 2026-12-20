@@ -1,4 +1,4 @@
-using ALNoor.Api.Features.LiveKit;
+using ALNoor.Api.Features.Push;
 using ALNoor.Api.Features.Sessions;
 using ALNoor.Api.Shared.Audit;
 using ALNoor.Api.Shared.Data;
@@ -25,7 +25,7 @@ internal static class ClassEndpoints
         classes.MapPost("/", CreateAsync).RequireAppUser(UserRole.Teacher);
         classes.MapPut("/{id:guid}", UpdateAsync).RequireAppUser(UserRole.Teacher);
         classes.MapPut("/{id:guid}/next-lesson", SetNextLessonAsync).RequireAppUser(UserRole.Teacher);
-        classes.MapPut("/{id:guid}/helper", SetHelperAsync).RequireAppUser(UserRole.Teacher);
+        classes.MapPut("/{id:guid}/caller", SetCallerAsync).RequireAppUser(UserRole.Teacher);
         classes.MapPost("/{id:guid}/students", EnrollAsync).RequireAppUser(UserRole.Teacher);
         classes.MapDelete("/{id:guid}/students/{studentId:guid}", UnenrollAsync).RequireAppUser(UserRole.Teacher);
 
@@ -39,7 +39,7 @@ internal static class ClassEndpoints
             : db.Classes.Where(c => c.IsActive && c.Enrollments.Any(e => e.StudentId == user.Id && e.EnrollmentStatus == EnrollmentStatus.Active));
 
     private static async Task<List<ClassDto>> ListAsync(
-        AlNoorDbContext db, CurrentUser current, TimeProvider time, bool? includeInactive, CancellationToken ct)
+        AlNoorDbContext db, CurrentUser current, IPushSender push, TimeProvider time, bool? includeInactive, CancellationToken ct)
     {
         var query = Visible(db, current.User);
         if (current.User.Role == UserRole.Teacher && includeInactive != true)
@@ -61,13 +61,32 @@ internal static class ClassEndpoints
             .ToListAsync(ct);
 
         var now = time.GetUtcNow();
-        return rows.Select(r => ToDto(r.Class, r.Schedule, r.Teacher, r.StudentCount, r.LiveSessionId, students: null, now)).ToList();
+        var result = new List<ClassDto>(rows.Count);
+        foreach (var r in rows)
+        {
+            // Asks the database only for a class where this student may ring, and only around its class time.
+            var call = await TeacherCalls.StatusAsync(db, r.Class, r.Schedule, r.LiveSessionId is not null, current.Id, push.IsEnabled, now, ct);
+            result.Add(ToDto(r.Class, r.Schedule, r.Teacher, r.StudentCount, r.LiveSessionId, students: null, now, teacherCall: call));
+        }
+
+        return result;
     }
 
-    private static async Task<IResult> GetAsync(Guid id, AlNoorDbContext db, CurrentUser current, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> GetAsync(Guid id, AlNoorDbContext db, CurrentUser current, IPushSender push, TimeProvider time, CancellationToken ct)
     {
         var dto = await LoadDtoAsync(db, current.User, id, time.GetUtcNow(), ct);
-        return dto is null ? Problems.NotFound() : TypedResults.Ok(dto);
+        if (dto is null)
+        {
+            return Problems.NotFound();
+        }
+
+        if (current.User.Role == UserRole.Student)
+        {
+            var cls = await db.Classes.Include(c => c.Schedule).AsNoTracking().SingleAsync(c => c.Id == id, ct);
+            dto = dto with { TeacherCall = await TeacherCalls.StatusAsync(db, cls, cls.Schedule, dto.LiveSessionId is not null, current.Id, push.IsEnabled, time.GetUtcNow(), ct) };
+        }
+
+        return TypedResults.Ok(dto);
     }
 
     private static async Task<ClassDto?> LoadDtoAsync(AlNoorDbContext db, User user, Guid id, DateTimeOffset now, CancellationToken ct)
@@ -100,7 +119,7 @@ internal static class ClassEndpoints
                 .ToListAsync(ct);
         }
 
-        return ToDto(row.Class, row.Schedule, row.Teacher, row.StudentCount, row.LiveSessionId, students, now, user.Role == UserRole.Teacher ? row.Class.HelperStudentId : null);
+        return ToDto(row.Class, row.Schedule, row.Teacher, row.StudentCount, row.LiveSessionId, students, now, user.Role == UserRole.Teacher ? row.Class.CallerStudentId : null);
     }
 
     private static async Task<IResult> CreateAsync(
@@ -208,9 +227,9 @@ internal static class ClassEndpoints
         return TypedResults.Ok(await LoadDtoAsync(db, current.User, id, time.GetUtcNow(), ct));
     }
 
-    /// <summary>Chooses the class helper (PRD FR-NTF-03). During a live class both phones are told, so the button appears or goes at once.</summary>
-    private static async Task<IResult> SetHelperAsync(
-        Guid id, ClassHelperRequest request, AlNoorDbContext db, CurrentUser current, ILiveKitRoomService rooms, AuditLogger audit, TimeProvider time, CancellationToken ct)
+    /// <summary>Allows one student to ring the teacher to start the class (PRD FR-NTF-04).</summary>
+    private static async Task<IResult> SetCallerAsync(
+        Guid id, ClassCallerRequest request, AlNoorDbContext db, CurrentUser current, AuditLogger audit, TimeProvider time, CancellationToken ct)
     {
         var cls = await db.Classes.SingleOrDefaultAsync(c => c.Id == id && c.TeacherId == current.Id, ct);
         if (cls is null)
@@ -218,18 +237,17 @@ internal static class ClassEndpoints
             return Problems.NotFound();
         }
 
-        var previous = cls.HelperStudentId;
         if (request.StudentId is { } chosen && !await db.ClassStudents.AnyAsync(
             e => e.ClassId == id && e.StudentId == chosen && e.EnrollmentStatus == EnrollmentStatus.Active && e.Student!.IsActive, ct))
         {
-            return Problems.Validation("studentId", "The class helper must be a student of this class.");
+            return Problems.Validation("studentId", "Choose a student of this class.");
         }
 
-        if (previous != request.StudentId)
+        if (cls.CallerStudentId != request.StudentId)
         {
-            cls.HelperStudentId = request.StudentId;
+            cls.CallerStudentId = request.StudentId;
             cls.UpdatedAt = time.GetUtcNow();
-            audit.Add(AuditActions.ClassHelperChanged, current.Id, nameof(Class), id, new { studentId = request.StudentId });
+            audit.Add(AuditActions.ClassCallerChanged, current.Id, nameof(Class), id, new { studentId = request.StudentId });
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -237,27 +255,6 @@ internal static class ClassEndpoints
             catch (DbUpdateConcurrencyException)
             {
                 return Problems.Conflict("CONCURRENT_UPDATE", "This class was changed by someone else. Reload and try again.");
-            }
-
-            var room = await db.ClassSessions.Where(s => s.ClassId == id && s.Status == SessionStatus.Live).Select(s => s.RoomName).SingleOrDefaultAsync(ct);
-            if (room is not null)
-            {
-                try
-                {
-                    if (previous is not null)
-                    {
-                        await rooms.SendNoticeAsync(room, "helper_off", [previous.Value.ToString()], ct);
-                    }
-
-                    if (request.StudentId is not null)
-                    {
-                        await rooms.SendNoticeAsync(room, "helper_on", [request.StudentId.Value.ToString()], ct);
-                    }
-                }
-                catch (LiveKitUnavailableException)
-                {
-                    // Saved, and every ring is checked against the database. The button follows at the next join.
-                }
             }
         }
 
@@ -349,7 +346,7 @@ internal static class ClassEndpoints
             audit.Add(AuditActions.EnrollmentRemoved, current.Id, nameof(Class), id, new { studentId });
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.SaveChangesAsync(ct);
-            await db.Classes.Where(c => c.Id == id && c.HelperStudentId == studentId).ExecuteUpdateAsync(s => s.SetProperty(c => c.HelperStudentId, (Guid?)null), ct);
+            await db.Classes.Where(c => c.Id == id && c.CallerStudentId == studentId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CallerStudentId, (Guid?)null), ct);
             await transaction.CommitAsync(ct);
             await liveRooms.RemoveFromLiveRoomsAsync(studentId, onlyClassId: id, ct); // PRD 16.4
         }
@@ -387,7 +384,7 @@ internal static class ClassEndpoints
     private static List<ClassSchedule> ToEntities(List<ScheduleSlot> slots) =>
         slots.Select(s => new ClassSchedule { DayOfWeek = (short)s.DayOfWeek, StartTimeLocal = s.StartTimeLocal, DurationMinutes = s.DurationMinutes }).ToList();
 
-    private static ClassDto ToDto(Class c, List<ClassSchedule> schedule, TeacherRef teacher, int studentCount, Guid? liveSessionId, List<EnrolledStudentDto>? students, DateTimeOffset now, Guid? helperStudentId = null)
+    private static ClassDto ToDto(Class c, List<ClassSchedule> schedule, TeacherRef teacher, int studentCount, Guid? liveSessionId, List<EnrolledStudentDto>? students, DateTimeOffset now, Guid? callerStudentId = null, TeacherCallDto? teacherCall = null)
     {
         var ordered = schedule.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTimeLocal).ToList();
         var slots = ordered.Select(s => new ScheduleSlot(s.DayOfWeek, s.StartTimeLocal, s.DurationMinutes)).ToList();
@@ -402,6 +399,7 @@ internal static class ClassEndpoints
             liveSessionId,
             teacher,
             students,
-            helperStudentId);
+            callerStudentId,
+            teacherCall);
     }
 }

@@ -54,9 +54,10 @@ public sealed class PrivacyTests(DatabaseApiFixture fx) : IClassFixture<Database
         (await teacher.PostAsJsonAsync($"/api/classes/{classId}/students", new { studentIds = new[] { student.Id } }, Ct)).Dispose();
         using var start = await teacher.PostAsync($"/api/classes/{classId}/sessions", null, Ct);
         var sessionId = (await start.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
-        (await teacher.PutAsJsonAsync($"/api/classes/{classId}/helper", new { studentId = student.Id }, Ct)).Dispose();
+        (await teacher.PutAsJsonAsync($"/api/classes/{classId}/caller", new { studentId = student.Id }, Ct)).Dispose();
         await fx.WithDbAsync(async db =>
         {
+            db.TeacherCalls.Add(new TeacherCall { ClassId = classId, StudentId = student.Id, CreatedAt = DateTimeOffset.UtcNow });
             db.SessionReminders.Add(new SessionReminder { SessionId = sessionId, StudentId = student.Id, RungByUserId = student.Id, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(Ct);
         });
@@ -97,7 +98,8 @@ public sealed class PrivacyTests(DatabaseApiFixture fx) : IClassFixture<Database
         Assert.False(await db.ClassStudents.IgnoreQueryFilters().AnyAsync(e => e.StudentId == id, Ct));
         Assert.False(await db.PushDevices.IgnoreQueryFilters().AnyAsync(d => d.UserId == id, Ct));
         Assert.False(await db.SessionReminders.IgnoreQueryFilters().AnyAsync(r => r.StudentId == id || r.RungByUserId == id, Ct));
-        Assert.False(await db.Classes.IgnoreQueryFilters().AnyAsync(c => c.HelperStudentId == id, Ct));
+        Assert.False(await db.Classes.IgnoreQueryFilters().AnyAsync(c => c.HelperStudentId == id || c.CallerStudentId == id, Ct));
+        Assert.False(await db.TeacherCalls.IgnoreQueryFilters().AnyAsync(t => t.StudentId == id, Ct));
         Assert.False(await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(t => t.UserId == id, Ct));
         Assert.False(await db.WebhookEvents.AnyAsync(w => w.ParticipantIdentity == id.ToString(), Ct));
         var remaining = await db.AuditLogs.Where(a => a.ActorUserId == id || a.EntityId == id).Select(a => a.Action).ToListAsync(Ct);

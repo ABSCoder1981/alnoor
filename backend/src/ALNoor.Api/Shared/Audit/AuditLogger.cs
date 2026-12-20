@@ -46,7 +46,8 @@ public static class AuditActions
     public const string TeacherPasswordReset = "teacher.password_reset";
     public const string ClassCreated = "class.created";
     public const string ClassUpdated = "class.updated";
-    public const string ClassHelperChanged = "class.helper_changed";
+    public const string ClassCallerChanged = "class.caller_changed";
+    public const string TeacherRung = "class.teacher_rung";
     public const string EnrollmentAdded = "enrollment.added";
     public const string EnrollmentRemoved = "enrollment.removed";
     public const string SessionStarted = "session.started";

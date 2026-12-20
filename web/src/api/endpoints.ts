@@ -24,8 +24,8 @@ export const classesApi = {
   setNextLesson: (classId: string, text: string) => request<ClassSummary>(`/api/classes/${id(classId)}/next-lesson`, { method: 'PUT', body: { text } }),
   create: (body: SaveClass) => request<ClassSummary>('/api/classes', { method: 'POST', body }),
   update: (classId: string, body: SaveClass) => request<ClassSummary>(`/api/classes/${id(classId)}`, { method: 'PUT', body }),
-  setHelper: (classId: string, studentId: string | null) =>
-    request<ClassSummary>(`/api/classes/${id(classId)}/helper`, { method: 'PUT', body: { studentId } }),
+  setCaller: (classId: string, studentId: string | null) =>
+    request<ClassSummary>(`/api/classes/${id(classId)}/caller`, { method: 'PUT', body: { studentId } }),
   enroll: (classId: string, studentIds: string[]) =>
     request<EnrolledStudent[]>(`/api/classes/${id(classId)}/students`, { method: 'POST', body: { studentIds } }),
   unenroll: (classId: string, studentId: string) =>

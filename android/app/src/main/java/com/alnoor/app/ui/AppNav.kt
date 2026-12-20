@@ -10,6 +10,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -21,6 +22,8 @@ import androidx.navigation.compose.rememberNavController
 import com.alnoor.app.AppContainer
 import com.alnoor.app.BuildConfig
 import com.alnoor.app.R
+import com.alnoor.app.call.CallReason
+import com.alnoor.app.data.auth.ApiException
 import com.alnoor.app.data.auth.AuthUser
 import com.alnoor.app.ui.attendance.ClassAttendanceScreen
 import com.alnoor.app.ui.attendance.LoaderViewModel
@@ -39,6 +42,7 @@ import com.alnoor.app.ui.home.HomeViewModel
 import com.alnoor.app.ui.poc.PocScreen
 import com.alnoor.app.ui.students.StudentsScreen
 import com.alnoor.app.ui.students.StudentsViewModel
+import kotlinx.coroutines.launch
 
 /** Signed-in navigation for both roles. Teacher-only screens are also enforced by the API. */
 @Composable
@@ -54,12 +58,26 @@ fun AppNav(user: AuthUser, container: AppContainer, authViewModel: AuthViewModel
         if (container.classroom.isActive && id != null) nav.navigate(classroomRoute(id, classroomState.classTitle))
     }
 
-    // Join on an incoming class call: straight into the classroom, also when the app was closed.
+    // Join on an incoming class call: straight into the classroom, also when the app was closed. Start class on a
+    // student's reminder: starts it first; if that fails, the class page shows its Start button.
+    val scope = rememberCoroutineScope()
     val joining by container.calls.joining.collectAsStateWithLifecycle()
     LaunchedEffect(joining) {
         val call = joining ?: return@LaunchedEffect
         container.calls.joinHandled()
-        nav.navigate(classroomRoute(call.sessionId, call.classTitle)) { popUpTo("home") }
+        if (call.reason != CallReason.StartClass) {
+            nav.navigate(classroomRoute(call.id, call.classTitle)) { popUpTo("home") }
+        } else if (user.isTeacher) {
+            // Not in this effect: joinHandled() restarts it, which would cancel the request.
+            scope.launch {
+                val route = try {
+                    classroomRoute(api.require { startSession(call.id) }.id, call.classTitle)
+                } catch (_: ApiException) {
+                    "classes/${call.id}"
+                }
+                nav.navigate(route) { popUpTo("home") }
+            }
+        }
     }
 
     NavHost(navController = nav, startDestination = "home") {

@@ -25,8 +25,7 @@ public sealed record ReminderStudentDto(Guid Id, string Name, ReminderState Stat
 
 public sealed record ReminderEventDto(string StudentName, string RungBy, DateTimeOffset RungAt);
 
-/// <summary><paramref name="History"/> is for the teacher only.</summary>
-public sealed record RemindersDto(IReadOnlyList<ReminderStudentDto> Missing, IReadOnlyList<ReminderEventDto>? History);
+public sealed record RemindersDto(IReadOnlyList<ReminderStudentDto> Missing, IReadOnlyList<ReminderEventDto> History);
 
 /// <summary>One student, or everyone who may be rung now when <paramref name="StudentId"/> is empty.</summary>
 public sealed record RingRequest(Guid? StudentId = null);
@@ -34,9 +33,8 @@ public sealed record RingRequest(Guid? StudentId = null);
 public sealed record RingResponse(int Rung, RemindersDto Reminders);
 
 /// <summary>
-/// Reminder calls (PRD FR-NTF-03): in a live class the teacher, or the one student the teacher chose as class helper,
-/// rings enrolled students who are not in the class. It only rings: the phone offers Join and Cancel, nobody can talk
-/// or write through it, and the helper gets first names only.
+/// Reminder calls (PRD FR-NTF-03): in a live class the teacher rings enrolled students who are not in the class.
+/// It only rings: the phone offers Join and Cancel, nobody can talk or write through it. Students never ring each other.
 /// </summary>
 internal static class ReminderEndpoints
 {
@@ -47,8 +45,8 @@ internal static class ReminderEndpoints
     public static IEndpointRouteBuilder MapReminderEndpoints(this IEndpointRouteBuilder app)
     {
         var reminders = app.MapGroup("/api/sessions/{id:guid}/reminders").WithTags("Sessions");
-        reminders.MapGet("/", ListAsync).RequireAppUser(UserRole.Teacher, UserRole.Student).RequireRateLimiting(RateLimitPolicy);
-        reminders.MapPost("/", RingAsync).RequireAppUser(UserRole.Teacher, UserRole.Student).RequireRateLimiting(RateLimitPolicy);
+        reminders.MapGet("/", ListAsync).RequireAppUser(UserRole.Teacher).RequireRateLimiting(RateLimitPolicy);
+        reminders.MapPost("/", RingAsync).RequireAppUser(UserRole.Teacher).RequireRateLimiting(RateLimitPolicy);
         return app;
     }
 
@@ -92,7 +90,7 @@ internal static class ReminderEndpoints
             return RtcUnavailable();
         }
 
-        // Lock the session row, so the teacher and the helper tapping at the same moment cannot both pass the limits.
+        // Lock the session row, so two taps at the same moment (phone and web) cannot both pass the limits.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.SqlQuery<Guid>($"SELECT \"Id\" AS \"Value\" FROM \"ClassSessions\" WHERE \"Id\" = {id} FOR UPDATE").ToListAsync(ct);
 
@@ -114,7 +112,7 @@ internal static class ReminderEndpoints
         await transaction.CommitAsync(ct);
         if (ring.Count > 0)
         {
-            calls.EnqueueReminder(id, access.TenantId, ring, access.IsTeacher ? CallReason.Teacher : CallReason.Helper);
+            calls.EnqueueReminder(id, access.TenantId, ring);
         }
 
         return TypedResults.Ok(new RingResponse(ring.Count, await LoadAsync(db, access, inRoom, push.IsEnabled, now, ct)));
@@ -131,42 +129,21 @@ internal static class ReminderEndpoints
             _ => null,
         };
 
-    private sealed record Access(Guid SessionId, Guid ClassId, Guid TenantId, string RoomName, DateTimeOffset StartedAt, Guid UserId, bool IsTeacher);
+    private sealed record Access(Guid SessionId, Guid ClassId, Guid TenantId, string RoomName, DateTimeOffset StartedAt);
 
-    /// <summary>The class's teacher, or its helper while enrolled and not removed from this class. Only while live.</summary>
+    /// <summary>The class's teacher, only while the class is live.</summary>
     private static async Task<(IResult? Problem, Access? Access)> AccessAsync(AlNoorDbContext db, User user, Guid id, CancellationToken ct)
     {
-        var row = await db.ClassSessions.Where(s => s.Id == id)
-            .Select(s => new { s.ClassId, s.Class!.TenantId, s.Class.TeacherId, s.Class.HelperStudentId, s.RoomName, s.Status, s.StartedAt })
+        var row = await db.ClassSessions.Where(s => s.Id == id && s.Class!.TeacherId == user.Id)
+            .Select(s => new { s.ClassId, s.Class!.TenantId, s.RoomName, s.Status, s.StartedAt })
             .SingleOrDefaultAsync(ct);
         if (row is null)
         {
             return (Problems.NotFound(), null);
         }
 
-        var isTeacher = row.TeacherId == user.Id;
-        if (!isTeacher)
-        {
-            var enrolled = user.Role == UserRole.Student && await db.ClassStudents.AnyAsync(
-                e => e.ClassId == row.ClassId && e.StudentId == user.Id && e.EnrollmentStatus == EnrollmentStatus.Active, ct);
-            if (!enrolled)
-            {
-                return (Problems.NotFound(), null);
-            }
-
-            if (row.HelperStudentId != user.Id)
-            {
-                return (Problems.Forbidden("NOT_CLASS_HELPER", "Only the teacher or the class helper can ring students."), null);
-            }
-
-            if (await db.SessionParticipantBlocks.AnyAsync(b => b.SessionId == id && b.UserId == user.Id, ct))
-            {
-                return (Problems.Forbidden("REMOVED_FROM_SESSION", "The teacher removed you from this class. You can join the next one."), null);
-            }
-        }
-
         return row.Status == SessionStatus.Live
-            ? (null, new Access(id, row.ClassId, row.TenantId, row.RoomName, row.StartedAt, user.Id, isTeacher))
+            ? (null, new Access(id, row.ClassId, row.TenantId, row.RoomName, row.StartedAt))
             : (Problems.Conflict("SESSION_NOT_LIVE", "This class is not live right now."), null);
     }
 
@@ -178,7 +155,7 @@ internal static class ReminderEndpoints
     {
         var reachable = ClassCallService.ReachablePhones(db, now);
         var students = await db.ClassStudents
-            .Where(e => e.ClassId == access.ClassId && e.EnrollmentStatus == EnrollmentStatus.Active && e.Student!.IsActive && e.StudentId != access.UserId
+            .Where(e => e.ClassId == access.ClassId && e.EnrollmentStatus == EnrollmentStatus.Active && e.Student!.IsActive
                 && !db.SessionParticipantBlocks.Any(b => b.SessionId == access.SessionId && b.UserId == e.StudentId))
             .OrderBy(e => e.Student!.FullName)
             .Select(e => new { e.StudentId, e.Student!.FullName, HasPhone = reachable.Any(d => d.UserId == e.StudentId) })
@@ -198,11 +175,11 @@ internal static class ReminderEndpoints
                 : wait > TimeSpan.Zero ? ReminderState.Wait
                 : ReminderState.Ready;
             return new ReminderStudentDto(
-                s.StudentId, access.IsTeacher ? s.FullName : SessionEndpoints.FirstName(s.FullName), state, mine.Count,
+                s.StudentId, s.FullName, state, mine.Count,
                 state == ReminderState.Wait ? (int)Math.Ceiling(wait.TotalSeconds) : 0);
         }).ToList();
 
-        return new RemindersDto(missing, access.IsTeacher ? rings.Select(r => new ReminderEventDto(r.Student, r.RungBy, r.CreatedAt)).ToList() : null);
+        return new RemindersDto(missing, rings.Select(r => new ReminderEventDto(r.Student, r.RungBy, r.CreatedAt)).ToList());
     }
 
     private static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult RtcUnavailable() =>

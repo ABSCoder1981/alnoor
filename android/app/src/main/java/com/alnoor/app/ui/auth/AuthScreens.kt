@@ -74,7 +74,7 @@ fun AuthRoot(viewModel: AuthViewModel, container: AppContainer) {
             ClassReminders.clear(context.applicationContext)
             container.calls.clear()
         }
-        if ((session as? SessionState.SignedIn)?.user?.isTeacher == false) container.push.register()
+        if (session is SessionState.SignedIn) container.push.register()
     }
     GlassBackground {
     Scaffold(containerColor = Color.Transparent) { padding ->

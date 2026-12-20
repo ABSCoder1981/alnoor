@@ -27,8 +27,8 @@ export interface ClassSummary {
   liveSessionId: string | null
   teacher: { id: string; fullName: string }
   students: EnrolledStudent[] | null
-  /** The student who may ring missing classmates (teacher only). */
-  helperStudentId?: string | null
+  /** The student who may ring the teacher to start the class (teacher only). */
+  callerStudentId?: string | null
 }
 
 export interface SaveClass {
@@ -91,8 +91,8 @@ export interface MissingStudent {
 
 export interface Reminders {
   missing: MissingStudent[]
-  /** Who rang whom in this class, newest first (teacher only). */
-  history: { studentName: string; rungBy: string; rungAt: string }[] | null
+  /** Who rang whom in this class, newest first. */
+  history: { studentName: string; rungBy: string; rungAt: string }[]
 }
 
 export interface JoinInfo {

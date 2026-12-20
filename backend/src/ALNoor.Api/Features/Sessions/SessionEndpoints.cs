@@ -131,7 +131,7 @@ internal static class SessionEndpoints
         var user = current.User; // Already checked: signed in, active (ACCOUNT_DEACTIVATED otherwise).
         var row = await db.ClassSessions
             .Where(s => s.Id == id)
-            .Select(s => new { Session = s, s.Class!.TeacherId, s.Class.HelperStudentId })
+            .Select(s => new { Session = s, s.Class!.TeacherId })
             .SingleOrDefaultAsync(ct);
         if (row is null)
         {
@@ -200,7 +200,7 @@ internal static class SessionEndpoints
 
         return TypedResults.Ok(new JoinResponse(
             liveKit.Value.Url!, token.Token, token.ExpiresAt, isTeacher ? UserRole.Teacher : UserRole.Student, row.Session.RoomName, user.Id.ToString(),
-            CanRemind: isTeacher || row.HelperStudentId == user.Id));
+            CanRemind: isTeacher));
     }
 
     /// <summary>Only the first name is shared with LiveKit and classmates (PRD A2).</summary>

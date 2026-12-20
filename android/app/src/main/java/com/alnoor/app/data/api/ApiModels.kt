@@ -29,9 +29,20 @@ data class ClassSummary(
     val liveSessionId: String? = null,
     val teacher: TeacherRef,
     val students: List<EnrolledStudent>? = null,
-    /** The student who may ring missing classmates (teacher only). */
-    val helperStudentId: String? = null,
+    /** The student who may ring the teacher to start the class (teacher only). */
+    val callerStudentId: String? = null,
+    /** Only for that student, while the class is not live. */
+    val teacherCall: TeacherCall? = null,
 )
+
+/**
+ * "Remind teacher" (PRD FR-NTF-04). [state] is Ready, NotNow, ClassHeld, NoPhone, LimitReached, Wait or TeacherBusy; the
+ * server decides it and checks it again at every ring.
+ */
+@Serializable
+data class TeacherCall(val state: String, val timesRung: Int = 0, val waitSeconds: Int = 0) {
+    val canRing: Boolean get() = state == "Ready"
+}
 
 @Serializable
 data class SaveClassRequest(
@@ -93,8 +104,6 @@ data class JoinInfo(
     val role: String,
     val roomName: String,
     val identity: String,
-    /** The teacher, or the student the teacher chose as class helper. */
-    val canRemind: Boolean = false,
 )
 
 @Serializable
@@ -179,7 +188,7 @@ data class SaveLessonNoteRequest(val surah: Int, val ayahFrom: Int?, val ayahTo:
 data class NextLessonRequest(val text: String)
 
 @Serializable
-data class ClassHelperRequest(val studentId: String?)
+data class ClassCallerRequest(val studentId: String?)
 
 /** A student who is not in the live class; [state] is Ready, Wait, LimitReached or NoPhone (PRD FR-NTF-03). */
 @Serializable

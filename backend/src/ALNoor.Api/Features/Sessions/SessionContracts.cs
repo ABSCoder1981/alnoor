@@ -12,6 +12,7 @@ public sealed record SessionDto(
     DateTimeOffset? EndedAt,
     SessionEndReason? EndReason);
 
+/// <param name="CanRemind">The teacher. Only app 1.3.0 still reads it; newer apps look at the role.</param>
 public sealed record JoinResponse(
     Uri LivekitUrl,
     string Token,

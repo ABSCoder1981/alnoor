@@ -133,23 +133,24 @@ fun ClassDetailScreen(
                         if (enrolled.isEmpty()) Text(stringResource(R.string.class_no_students), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         enrolled.forEachIndexed { i, s ->
                             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            val helper = s.id == c.helperStudentId
+                            val caller = s.id == c.callerStudentId
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Avatar(s.fullName)
                                 Text(s.fullName, modifier = Modifier.weight(1f))
-                                if (helper) StatusPill(stringResource(R.string.class_helper), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                                if (caller) StatusPill(stringResource(R.string.class_caller), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 SecondaryButton(
-                                    stringResource(if (helper) R.string.class_helper_stop else R.string.class_helper_make),
-                                    onClick = { viewModel.setHelper(if (helper) null else s.id) },
+                                    stringResource(if (caller) R.string.class_caller_stop else R.string.class_caller_allow),
+                                    onClick = { viewModel.setCaller(if (caller) null else s.id) },
                                     enabled = !busy,
                                     modifier = Modifier.weight(1f),
                                 )
                                 SecondaryButton(stringResource(R.string.remove), onClick = { removing = s.id to s.fullName }, danger = true, modifier = Modifier.weight(1f))
                             }
                         }
-                        if (enrolled.isNotEmpty()) Text(stringResource(R.string.class_helper_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (enrolled.isNotEmpty()) Text(stringResource(R.string.class_caller_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (c.callerStudentId != null && c.schedule.isEmpty()) Text(stringResource(R.string.class_caller_no_schedule), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         TonalButton(
                             stringResource(if (enrolled.size < MAX_STUDENTS) R.string.class_add_students else R.string.class_full),
                             onClick = { addOpen = true },

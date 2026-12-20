@@ -130,7 +130,10 @@ public sealed class Class
     /// <summary>Homework note shown on the class card, e.g. "Next lesson: …" (owner request 2026-12-14).</summary>
     public string? NextLesson { get; set; }
 
-    /// <summary>The student who may ring missing classmates in a live class (PRD FR-NTF-03); at most one.</summary>
+    /// <summary>The one student who may ring the teacher to start the class (PRD FR-NTF-04).</summary>
+    public Guid? CallerStudentId { get; set; }
+
+    /// <summary>Not used any more (class helper, removed 2026-12-20). Kept so the previous server version can be put back; drop it in a later release.</summary>
     public Guid? HelperStudentId { get; set; }
 
     /// <summary>IANA time zone id, e.g. Asia/Kolkata (PRD M5).</summary>
@@ -234,6 +237,15 @@ public sealed class SessionReminder
     public User? Student { get; set; }
     public Guid RungByUserId { get; set; }
     public User? RungBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>One ring of the teacher's phone, "please start the class" (PRD FR-NTF-04): limits how often.</summary>
+public sealed class TeacherCall
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid ClassId { get; set; }
+    public Guid StudentId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 

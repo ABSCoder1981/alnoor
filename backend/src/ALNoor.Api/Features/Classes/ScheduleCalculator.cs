@@ -94,6 +94,33 @@ internal static class ScheduleCalculator
         return results.Distinct().Order().Take(count).ToList();
     }
 
+    /// <summary>
+    /// Start (UTC) of the class time around <paramref name="now"/>, from <paramref name="before"/> its start until
+    /// <paramref name="after"/> its end; null when there is none. If two touch, the later one counts.
+    /// </summary>
+    public static DateTimeOffset? CurrentStart(IReadOnlyList<ScheduleSlot> slots, TimeZoneInfo zone, DateTimeOffset now, TimeSpan before, TimeSpan after)
+    {
+        ArgumentNullException.ThrowIfNull(slots);
+        ArgumentNullException.ThrowIfNull(zone);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        DateTimeOffset? current = null;
+        // Yesterday's class may run past midnight, and tomorrow's may be about to start.
+        for (var offset = -1; offset <= 1; offset++)
+        {
+            var date = today.AddDays(offset);
+            foreach (var slot in slots.Where(s => s.DayOfWeek == (int)date.DayOfWeek))
+            {
+                var start = ToUtc(date.ToDateTime(slot.StartTimeLocal), zone);
+                if (now >= start - before && now < start.AddMinutes(slot.DurationMinutes) + after && (current is null || start > current))
+                {
+                    current = start;
+                }
+            }
+        }
+
+        return current;
+    }
+
     private static DateTimeOffset ToUtc(DateTime local, TimeZoneInfo zone)
     {
         var unspecified = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);

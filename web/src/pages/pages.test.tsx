@@ -192,8 +192,8 @@ describe('ClassDetailPage enrollment', () => {
     expect((b as HTMLInputElement).disabled).toBe(true) // Only 1 place left.
   })
 
-  it('makes one student the class helper and stops it again', async () => {
-    let helperStudentId: string | null = null
+  it('allows one student to call the teacher and stops it again', async () => {
+    let callerStudentId: string | null = null
     const sent: unknown[] = []
     const enrolled = [
       { id: 'a', fullName: 'Ammar Ali', enrollmentStatus: 'Active' as const },
@@ -203,21 +203,22 @@ describe('ClassDetailPage enrollment', () => {
       path: '/classes/c1',
       route: '/classes/:classId',
       handlers: {
-        'GET /api/classes/c1': () => json(200, cls({ students: enrolled, helperStudentId })),
+        'GET /api/classes/c1': () => json(200, cls({ students: enrolled, callerStudentId, schedule: [] })),
         'GET /api/students': () => json(200, []),
-        'PUT /api/classes/c1/helper': (init) => {
+        'PUT /api/classes/c1/caller': (init) => {
           const body = JSON.parse(String(init.body))
           sent.push(body)
-          helperStudentId = body.studentId
-          return json(200, cls({ students: enrolled, helperStudentId }))
+          callerStudentId = body.studentId
+          return json(200, cls({ students: enrolled, callerStudentId }))
         },
       },
     })
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Make Ammar Ali class helper' }))
-    expect(await screen.findByText('Class helper')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Stop Ammar Ali being class helper' }))
-    await vi.waitFor(() => expect(screen.queryByText('Class helper')).toBeNull())
+    await userEvent.click(await screen.findByRole('button', { name: 'Allow Ammar Ali to call you' }))
+    expect(await screen.findByText('Can call you')).toBeTruthy()
+    expect(screen.getByText(/Add a weekly time first/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop calls from Ammar Ali' }))
+    await vi.waitFor(() => expect(screen.queryByText('Can call you')).toBeNull())
     expect(sent).toEqual([{ studentId: 'a' }, { studentId: null }])
   })
 })

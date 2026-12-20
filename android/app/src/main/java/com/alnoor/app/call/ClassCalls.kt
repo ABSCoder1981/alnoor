@@ -26,11 +26,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** Why the phone rings: the class started, or a reminder from the teacher or the class helper (PRD FR-NTF-03). */
-enum class CallReason(val wire: String, @param:StringRes val title: Int) {
-    Started("started", R.string.call_title),
-    Teacher("teacher", R.string.call_title_teacher),
-    Helper("helper", R.string.call_title_helper),
+/**
+ * Why the phone rings. Students: the class started, or the teacher reminds them (PRD FR-NTF-02/03). The teacher: a
+ * student asks to start the class (FR-NTF-04).
+ */
+enum class CallReason(val wire: String, @param:StringRes val title: Int, @param:StringRes val answer: Int) {
+    Started("started", R.string.call_title, R.string.call_join),
+    Teacher("teacher", R.string.call_title_teacher, R.string.call_join),
+    StartClass("start_class", R.string.call_title_start, R.string.home_start),
     ;
 
     companion object {
@@ -38,25 +41,28 @@ enum class CallReason(val wire: String, @param:StringRes val title: Int) {
     }
 }
 
-/** Which class to join, and why the phone rings. */
-data class ClassCall(val sessionId: String, val classTitle: String, val reason: CallReason = CallReason.Started) {
+/** Why the phone rings, and for what: [id] is the live session to join, or for [CallReason.StartClass] the class to start. */
+data class ClassCall(val id: String, val classTitle: String, val reason: CallReason = CallReason.Started) {
     fun putInto(intent: Intent): Intent =
-        intent.putExtra(KEY_SESSION, sessionId).putExtra(KEY_TITLE, classTitle).putExtra(KEY_REASON, reason.wire)
+        intent.putExtra(KEY_ID, id).putExtra(KEY_TITLE, classTitle).putExtra(KEY_REASON, reason.wire)
 
     companion object {
-        private const val KEY_SESSION = "sessionId"
+        private const val KEY_ID = "id"
         private const val KEY_TITLE = "classTitle"
         private const val KEY_REASON = "reason"
 
         /** From a push message; null for anything that is not a well-formed class call. */
-        fun fromMessage(data: Map<String, String>): ClassCall? =
-            if (data["type"] == "class_call") create(data[KEY_SESSION], data[KEY_TITLE], data[KEY_REASON]) else null
+        fun fromMessage(data: Map<String, String>): ClassCall? = when (data["type"]) {
+            "class_call" -> create(data["sessionId"], data[KEY_TITLE], data[KEY_REASON])?.takeIf { it.reason != CallReason.StartClass }
+            "start_class_call" -> create(data["classId"], data[KEY_TITLE], CallReason.StartClass.wire)
+            else -> null
+        }
 
         fun fromIntent(intent: Intent): ClassCall? =
-            create(intent.getStringExtra(KEY_SESSION), intent.getStringExtra(KEY_TITLE), intent.getStringExtra(KEY_REASON))
+            create(intent.getStringExtra(KEY_ID), intent.getStringExtra(KEY_TITLE), intent.getStringExtra(KEY_REASON))
 
-        private fun create(sessionId: String?, title: String?, reason: String?): ClassCall? {
-            val id = sessionId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return null
+        private fun create(value: String?, title: String?, reason: String?): ClassCall? {
+            val id = value?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return null
             return ClassCall(id.toString(), title.orEmpty().take(100), CallReason.of(reason))
         }
     }
@@ -64,8 +70,8 @@ data class ClassCall(val sessionId: String, val classTitle: String, val reason: 
 
 /**
  * The incoming class call (PRD FR-NTF-02). One notification does all cases: on a locked phone Android opens
- * [IncomingCallActivity] full screen, on a phone in use it shows a pop-up with Join and Cancel. It rings like a phone
- * call and stops by itself. Join only opens the class: the server still checks that the student may enter.
+ * [IncomingCallActivity] full screen, on a phone in use it shows a pop-up with Join (the teacher: Start class)
+ * and Cancel. It rings like a phone call and stops by itself. The server still checks who may enter or start a class.
  */
 class ClassCalls(private val context: Context, private val scope: CoroutineScope) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
@@ -76,7 +82,7 @@ class ClassCalls(private val context: Context, private val scope: CoroutineScope
 
     private val _joining = MutableStateFlow<ClassCall?>(null)
 
-    /** Join was tapped; the app opens this class as soon as the student is signed in. */
+    /** Join or Start class was tapped; the app opens or starts this class as soon as the user is signed in. */
     val joining: StateFlow<ClassCall?> = _joining.asStateFlow()
 
     fun ring(call: ClassCall) {
@@ -145,7 +151,7 @@ class ClassCalls(private val context: Context, private val scope: CoroutineScope
             .setContentIntent(show)
             .setFullScreenIntent(show, true)
             .addAction(R.drawable.ic_close, context.getString(R.string.cancel), cancel)
-            .addAction(R.drawable.ic_videocam, context.getString(R.string.call_join), screen(IncomingCallActivity.ACTION_JOIN, 2))
+            .addAction(R.drawable.ic_videocam, context.getString(call.reason.answer), screen(IncomingCallActivity.ACTION_JOIN, 2))
             .build()
     }
 

@@ -65,6 +65,19 @@ public sealed class FcmPushSenderTests : IDisposable
         Assert.Equal(new Dictionary<string, string?> { ["type"] = "class_call", ["sessionId"] = call.SessionId.ToString(), ["classTitle"] = "Hifz Group", ["reason"] = "started" }, data);
     }
 
+    [Fact]
+    public async Task A_call_to_the_teacher_carries_only_the_class()
+    {
+        using var sender = Sender(Options());
+        var call = new StartClassCall(Guid.NewGuid(), "Hifz Group");
+        Assert.Equal(PushResult.Sent, await sender.SendStartClassCallAsync("teacher-phone", call, Ct));
+        var message = Assert.Single(_google.Messages).Body.GetProperty("message");
+        Assert.Equal("teacher-phone", message.GetProperty("token").GetString());
+        Assert.Equal("60s", message.GetProperty("android").GetProperty("ttl").GetString());
+        var data = message.GetProperty("data").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString());
+        Assert.Equal(new Dictionary<string, string?> { ["type"] = "start_class_call", ["classId"] = call.ClassId.ToString(), ["classTitle"] = "Hifz Group" }, data);
+    }
+
     [Theory]
     [InlineData(404, """{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}""", PushResult.TokenGone)]
     [InlineData(404, """{"error":{"status":"NOT_FOUND"}}""", PushResult.Failed)]

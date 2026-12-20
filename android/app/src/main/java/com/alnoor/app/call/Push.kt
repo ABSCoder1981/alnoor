@@ -40,7 +40,7 @@ class PushRegistration(context: Context, private val auth: AuthRepository, priva
         }
     }
 
-    /** A student signed in or opened the app. Repeated each time, so a failed attempt is made good at the next start. */
+    /** Someone signed in or opened the app. Repeated each time, so a failed attempt is made good at the next start. */
     fun register() {
         if (!enabled) return
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->

@@ -407,7 +407,6 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
                                 ClassroomNotice.MutedEveryone -> R.string.classroom_muted_everyone
                                 ClassroomNotice.MutedByTeacher -> R.string.classroom_muted_by_teacher
                                 ClassroomNotice.CallEnded -> R.string.classroom_call_ended
-                                ClassroomNotice.ChosenAsHelper -> R.string.classroom_chosen_helper
                             },
                         ),
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive },
@@ -510,8 +509,7 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
         }
     }
 
-    // Closes by itself if the teacher ends the helper's role.
-    if (sheet == Sheet.Missing && state.canRemind) {
+    if (sheet == Sheet.Missing && state.isTeacher) {
         ModalBottomSheet(onDismissRequest = { sheet = null }) { MissingSheet(manager) }
     }
 
@@ -519,7 +517,7 @@ private fun LiveRoom(state: ClassroomState, manager: ClassroomManager) {
         ModalBottomSheet(onDismissRequest = { sheet = null }) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 Text(stringResource(R.string.classroom_more_options), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
-                if (state.canRemind) {
+                if (state.isTeacher) {
                     OptionRow(R.drawable.ic_bell, stringResource(R.string.ring_missing), onClick = { sheet = Sheet.Missing })
                 }
                 // Front/back camera (teacher and student), only while the camera is on and the phone has both.
@@ -798,7 +796,7 @@ private fun OptionRow(@androidx.annotation.DrawableRes icon: Int, label: String,
 }
 
 /**
- * Students who are not in the class, for the teacher and the class helper (PRD FR-NTF-03). Ring makes their phone ring
+ * Students who are not in the class, for the teacher (PRD FR-NTF-03). Ring makes their phone ring
  * with Join and Cancel; nobody can talk or write through it. The server decides who may be rung and how often.
  */
 @Composable
@@ -866,7 +864,6 @@ private fun MissingSheet(manager: ClassroomManager) {
                 }
             }
         }
-        // Only the teacher gets the history from the server.
         reminders?.history?.takeIf { it.isNotEmpty() }?.let { history ->
             Text(stringResource(R.string.ring_history), style = MaterialTheme.typography.titleSmall)
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 140.dp)) {

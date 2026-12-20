@@ -37,8 +37,8 @@ import com.alnoor.app.ui.theme.ALNoorTheme
 import kotlinx.coroutines.launch
 
 /**
- * The full-screen call, shown over the lock screen: only the class title, Join and Cancel. Not exported, so no other
- * app can make the student join a class.
+ * The full-screen call, shown over the lock screen: only the class title, Join (the teacher: Start
+ * class) and Cancel. Not exported, so no other app can make someone join or start a class.
  */
 class IncomingCallActivity : ComponentActivity() {
     private val calls get() = (application as ALNoorApplication).container.calls
@@ -123,7 +123,7 @@ private fun CallScreen(call: ClassCall, onJoin: () -> Unit, onCancel: () -> Unit
             BrandMark(size = 160.dp)
             Text(stringResource(call.reason.title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
             Text(call.classTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary)
-            PrimaryButton(stringResource(R.string.call_join), onClick = onJoin, icon = R.drawable.ic_videocam, large = true, modifier = Modifier.fillMaxWidth())
+            PrimaryButton(stringResource(call.reason.answer), onClick = onJoin, icon = R.drawable.ic_videocam, large = true, modifier = Modifier.fillMaxWidth())
             SecondaryButton(stringResource(R.string.cancel), onClick = onCancel, icon = R.drawable.ic_close, danger = true, modifier = Modifier.fillMaxWidth())
         }
     }

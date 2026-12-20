@@ -22,6 +22,7 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
     public DbSet<ClassSession> ClassSessions => Set<ClassSession>();
     public DbSet<SessionParticipantBlock> SessionParticipantBlocks => Set<SessionParticipantBlock>();
     public DbSet<SessionReminder> SessionReminders => Set<SessionReminder>();
+    public DbSet<TeacherCall> TeacherCalls => Set<TeacherCall>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<AttendanceSegment> AttendanceSegments => Set<AttendanceSegment>();
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
@@ -101,6 +102,7 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
             e.HasIndex(x => new { x.TeacherId, x.IsActive });
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CallerStudentId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.HelperStudentId).OnDelete(DeleteBehavior.Restrict);
             // All FKs RESTRICT (PRD 15.3, no hard deletes); schedule rows are replaced explicitly on edit.
             e.HasMany(x => x.Schedule).WithOne().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);
@@ -183,6 +185,14 @@ public sealed class AlNoorDbContext(DbContextOptions<AlNoorDbContext> options, T
             e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.RungBy).WithMany().HasForeignKey(x => x.RungByUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => ClassSessions.Any(s => s.Id == x.SessionId));
+        });
+
+        modelBuilder.Entity<TeacherCall>(e =>
+        {
+            e.HasIndex(x => new { x.ClassId, x.CreatedAt });
+            e.HasOne<Class>().WithMany().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => Classes.Any(c => c.Id == x.ClassId));
         });
 
         modelBuilder.Entity<AttendanceRecord>(e =>

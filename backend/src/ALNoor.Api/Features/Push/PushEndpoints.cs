@@ -10,7 +10,7 @@ namespace ALNoor.Api.Features.Push;
 
 public sealed record RegisterPushDeviceRequest([property: Required, StringLength(PushDevice.MaxTokenLength, MinimumLength = 20)] string Token);
 
-/// <summary>A student's phone tells where it can be called when a class starts (PRD FR-NTF-02).</summary>
+/// <summary>A phone tells where it can be called: a student's when a class starts (PRD FR-NTF-02), the teacher's when a student asks to start (FR-NTF-04).</summary>
 internal static class PushEndpoints
 {
     public static IServiceCollection AddPush(this IServiceCollection services, IConfiguration configuration)
@@ -29,7 +29,7 @@ internal static class PushEndpoints
 
     public static IEndpointRouteBuilder MapPushEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPut("/api/push/device", RegisterAsync).RequireAppUser(UserRole.Student).WithTags("Push");
+        app.MapPut("/api/push/device", RegisterAsync).RequireAppUser(UserRole.Teacher, UserRole.Student).WithTags("Push");
         return app;
     }
 
@@ -42,7 +42,7 @@ internal static class PushEndpoints
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        // One phone per student (FR-AUTH-13), and one student per phone: whoever used this phone before is not called on it.
+        // One phone per person (a teacher with several: the one opened last), and one person per phone: whoever used this phone before is not called on it.
         await db.PushDevices.IgnoreQueryFilters().Where(d => d.UserId == current.Id || d.Token == request.Token).ExecuteDeleteAsync(ct);
         db.PushDevices.Add(new PushDevice { UserId = current.Id, Token = request.Token, SessionFamilyId = family, UpdatedAt = time.GetUtcNow() });
         try

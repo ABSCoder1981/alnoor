@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +48,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.alnoor.app.BuildConfig
 import com.alnoor.app.R
 import com.alnoor.app.data.api.ClassSummary
+import com.alnoor.app.data.api.TeacherCall
+import com.alnoor.app.ui.classroom.ClassroomUiRules
 import com.alnoor.app.data.auth.AuthUser
 import com.alnoor.app.ui.common.ActionTile
 import com.alnoor.app.ui.common.BrandMark
@@ -76,6 +80,7 @@ fun HomeScreen(
 ) {
     val classes by viewModel.classes.collectAsStateWithLifecycle()
     val starting by viewModel.starting.collectAsStateWithLifecycle()
+    val calling by viewModel.calling.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
     // Refresh every 10 s while the screen is visible so "Join" appears soon after the teacher starts (FR-SES-05, US-14).
@@ -135,9 +140,11 @@ fun HomeScreen(
                             hero = index == 0,
                             isTeacher = user.isTeacher,
                             starting = starting == cls.id,
+                            calling = calling,
                             onOpen = { onOpenClass(cls.id) },
                             onJoin = { sessionId -> onOpenClassroom(sessionId, cls.title) },
                             onStart = { viewModel.start(cls.id) { s -> onOpenClassroom(s.id, cls.title) } },
+                            onCallTeacher = { viewModel.callTeacher(cls.id) },
                         )
                     }
             }
@@ -197,13 +204,15 @@ private fun ClassCard(
     hero: Boolean,
     isTeacher: Boolean,
     starting: Boolean,
+    calling: Boolean,
     onOpen: () -> Unit,
     onJoin: (String) -> Unit,
     onStart: () -> Unit,
+    onCallTeacher: () -> Unit,
 ) {
     val live = cls.liveSessionId
     if (hero) {
-        HeroClassCard(cls, live, isTeacher, starting, onOpen, onJoin, onStart)
+        HeroClassCard(cls, live, isTeacher, starting, calling, onOpen, onJoin, onStart, onCallTeacher)
         return
     }
     GlassCard(onClick = onOpen, highlight = if (live != null) MaterialTheme.colorScheme.error else null) {
@@ -230,7 +239,15 @@ private fun ClassCard(
                 icon = R.drawable.ic_play,
                 modifier = Modifier.fillMaxWidth(),
             )
-            else -> Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> {
+                Text(stringResource(R.string.home_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                cls.teacherCall?.let { call ->
+                    if (call.state != "NotNow") {
+                        PrimaryButton(stringResource(R.string.call_teacher), onClick = onCallTeacher, enabled = call.canRing && !calling, icon = R.drawable.ic_bell, modifier = Modifier.fillMaxWidth())
+                    }
+                    TeacherCallNote(call, MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         SecondaryButton(stringResource(R.string.home_open_class), onClick = onOpen, icon = R.drawable.ic_chevron_right, modifier = Modifier.fillMaxWidth())
     }
@@ -243,9 +260,11 @@ private fun HeroClassCard(
     live: String?,
     isTeacher: Boolean,
     starting: Boolean,
+    calling: Boolean,
     onOpen: () -> Unit,
     onJoin: (String) -> Unit,
     onStart: () -> Unit,
+    onCallTeacher: () -> Unit,
 ) {
     val soft = Color.White.copy(alpha = 0.8f)
     HeroCard(onClick = onOpen) {
@@ -263,8 +282,31 @@ private fun HeroClassCard(
         when {
             live != null -> GoldButton(stringResource(if (isTeacher) R.string.home_return_to_class else R.string.home_join), onClick = { onJoin(live) }, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
             isTeacher -> GoldButton(stringResource(if (starting) R.string.home_starting else R.string.home_start), onClick = onStart, enabled = !starting, icon = R.drawable.ic_play, modifier = Modifier.fillMaxWidth())
-            else -> Text(stringResource(R.string.home_waiting), color = soft)
+            else -> {
+                Text(stringResource(R.string.home_waiting), color = soft)
+                cls.teacherCall?.let { call ->
+                    if (call.state != "NotNow") {
+                        GoldButton(stringResource(R.string.call_teacher), onClick = onCallTeacher, enabled = call.canRing && !calling, icon = R.drawable.ic_bell, modifier = Modifier.fillMaxWidth())
+                    }
+                    TeacherCallNote(call, soft)
+                }
+            }
         }
         OnDarkOutlinedButton(stringResource(R.string.home_open_class), onClick = onOpen, icon = R.drawable.ic_chevron_right, modifier = Modifier.fillMaxWidth())
     }
+}
+
+/** Why "Remind teacher" can or cannot be tapped now (PRD FR-NTF-04). */
+@Composable
+private fun TeacherCallNote(call: TeacherCall, color: Color) {
+    val text = when (call.state) {
+        "NotNow" -> stringResource(R.string.call_teacher_not_now)
+        "ClassHeld" -> stringResource(R.string.call_teacher_held)
+        "NoPhone" -> stringResource(R.string.call_teacher_no_phone)
+        "LimitReached" -> stringResource(R.string.call_teacher_limit)
+        "TeacherBusy" -> stringResource(R.string.call_teacher_busy)
+        "Wait" -> stringResource(R.string.call_teacher_wait, ClassroomUiRules.waitMinutes(call.waitSeconds))
+        else -> stringResource(R.string.call_teacher_explain)
+    }
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }

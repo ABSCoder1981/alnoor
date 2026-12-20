@@ -20,6 +20,9 @@ class HomeViewModel(private val api: AlNoorApi) : ViewModel() {
     private val _starting = MutableStateFlow<String?>(null)
     val starting: StateFlow<String?> = _starting.asStateFlow()
 
+    private val _calling = MutableStateFlow(false)
+    val calling: StateFlow<Boolean> = _calling.asStateFlow()
+
     private val _actionError = MutableStateFlow<ApiException?>(null)
     val actionError: StateFlow<ApiException?> = _actionError.asStateFlow()
 
@@ -32,6 +35,26 @@ class HomeViewModel(private val api: AlNoorApi) : ViewModel() {
             } catch (e: ApiException) {
                 if (quiet && _classes.value is Load.Ready) return@launch // Keep showing the last data on a blip.
                 Load.Failed(e)
+            }
+        }
+    }
+
+    /** The student whom the teacher allowed: rings the teacher to start the class (PRD FR-NTF-04). */
+    fun callTeacher(classId: String) {
+        if (_calling.value) return
+        _calling.value = true
+        _actionError.value = null
+        viewModelScope.launch {
+            try {
+                val status = api.require { callTeacher(classId) }
+                (_classes.value as? Load.Ready)?.let { ready ->
+                    _classes.value = Load.Ready(ready.value.map { if (it.id == classId) it.copy(teacherCall = status) else it })
+                }
+            } catch (e: ApiException) {
+                _actionError.value = e
+                load(quiet = true) // Shows why, e.g. the class has started in the meantime.
+            } finally {
+                _calling.value = false
             }
         }
     }
