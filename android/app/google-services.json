@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "777056173667",
+    "project_id": "alnoor-ecd94",
+    "storage_bucket": "alnoor-ecd94.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:777056173667:android:35dd1550f5e08b07288256",
+        "android_client_info": {
+          "package_name": "com.alnoor.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAyzf90Sk_EOyH8NAYL1_tsyBj7ZncCbMY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
