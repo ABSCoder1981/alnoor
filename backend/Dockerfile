@@ -3,7 +3,7 @@
 # Built on the server itself (Oracle A1 is arm64), so no cross-compiling and no image registry are needed.
 # The image holds no secrets: all settings come from environment variables at run time.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 # global.json is left out on purpose: it pins the developer SDK band (10.0.4xx); the image ships its own 10.0 SDK.
 # .editorconfig marks EF Core migrations as generated code (no analyzer errors), exactly as in local and CI builds.
